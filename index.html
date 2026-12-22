@@ -5363,7 +5363,7 @@ window.__WM&&(window.__WM.is2D=()=>IS2D);
 
 // ===== Milestone 1: Quick Battle (Desert Frontier), HQ radar, base roads, track animation,
 //       camera reset, Settings & diagnostics, fallback reason/retry, WebGL context-loss recovery =====
-var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.23-M6s',QB_ON=false,WM_2D_REASON='';
+var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.23-M6t',QB_ON=false,WM_2D_REASON='';
 const QB_SEED=40812;   // fixed map seed: every Quick Battle uses the same Desert Frontier map
 (function(){
 // ---------- deterministic map for Quick Battle ----------
@@ -6910,7 +6910,8 @@ function ptUniforms(){for(const m of [ptMat,ptMatA]){m.setVector2('uW',new BABYL
 const MAT={},GEO={},GRP=new Map();let frameGroups=[];
 const TEXV={u_mbt_con:2,u_light_con:2,u_aav_con:2,sw:2};
 // surface detail (normal maps) baked from each building's full-detail Meshy model
-const NRM=new Set(["air", "bar", "cannon", "cy", "dep", "drone", "fac", "flak", "hpad", "navy", "pat", "pow", "qbDish", "rad", "ref", "sam", "tur"]);const NRMV=1;// remade models: a new address so no phone shows the old picture on the new shape
+const NRM=new Set(["air", "bar", "cannon", "cy", "dep", "drone", "fac", "flak", "hpad", "navy", "pat", "pow", "qbDish", "rad", "ref", "sam", "tur", "u_pt", "u_dd", "u_bb", "u_cv", "u_sub", "u_cr", "u_ffg"]);// Vanguard ships: Meshy's own detail maps (their meshes are 10k-40k-triangle remeshes)
+const NRMV=1;// remade models: a new address so no phone shows the old picture on the new shape
 const NTINT={fed:[.9,.8,.78],con:[.6,.72,.67],mer:[.72,.72,.74]};
 function texMat(key,mr,team,amt,camo){let nn0='van';try{nn0=typeof natOf==='function'?natOf(team):'van'}catch(e){}const id=key+'|'+team+'|'+amt+'|'+nn0;if(MAT[id])return MAT[id];const m=pbr('m_'+key,{env:.9});const TS=TSB(TEXR_SH.data.TS);
  m.albedoTexture=urlTex('assets/tex/'+key+'_b'+TS+'.jpg'+(TEXV[key]?'?v='+TEXV[key]:''),false,true);
