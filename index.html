@@ -4696,7 +4696,7 @@ function say(txt,pri=1){if(!VOICE||!sound)return;try{if(window.WM_VOSAY){const r
  try{if(!vVoice)vVoice=pickVoice();chirp();const u=new SpeechSynthesisUtterance(txt);if(vVoice){u.voice=vVoice;u.lang=vVoice.lang}
   u.rate=1;u.pitch=.95;u.volume=1;u.onstart=bedOn;u.onend=u.onerror=bedOff;
   vLast=now;vPri=pri;setTimeout(()=>{try{speechSynthesis.speak(u)}catch(e){}},230)}catch(e){}}
-A.say=say;window.say=function(t,p){return say(t,p)};
+A.say=say;window.WM_VOICE={on:()=>VOICE,set(v){VOICE=!!v;try{localStorage.setItem('wm_voice',VOICE?'1':'0')}catch(e){}if(!VOICE){try{speechSynthesis.cancel()}catch(e){}try{window.WM_VO&&WM_VO.stop()}catch(e){}}const b=document.getElementById('voi');if(b){b.setAttribute('aria-pressed',VOICE);b.textContent='Voice: '+(VOICE?'on':'off')}}};window.say=function(t,p){return say(t,p)};
 try{speechSynthesis.onvoiceschanged=()=>{vVoice=pickVoice()}}catch(e){}
 // ---------- continuous loops: wind, sea, engines, rotors, mining, fire ----------
 const LP={};
@@ -5361,7 +5361,7 @@ window.__WM&&(window.__WM.is2D=()=>IS2D);
 
 // ===== Milestone 1: Quick Battle (Desert Frontier), HQ radar, base roads, track animation,
 //       camera reset, Settings & diagnostics, fallback reason/retry, WebGL context-loss recovery =====
-var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.22-M6q',QB_ON=false,WM_2D_REASON='';
+var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.22-M6r',QB_ON=false,WM_2D_REASON='';
 const QB_SEED=40812;   // fixed map seed: every Quick Battle uses the same Desert Frontier map
 (function(){
 // ---------- deterministic map for Quick Battle ----------
@@ -5435,6 +5435,10 @@ setInterval(addResetBtn,1000);
 const PRESETS={low:{n:'Low',rs:.75,ultra:false,ao:false,grass:false},medium:{n:'Medium',rs:.875,ultra:false,ao:false,grass:true},high:{n:'High',rs:1,ultra:true,ao:false,grass:true},ultra:{n:'Ultra',rs:1,ultra:true,ao:true,grass:true}};
 let PRE=null;try{PRE=localStorage.getItem('wm_gfx')}catch(e){}
 function applyPreset(k){const p=PRESETS[k];if(!p)return;PRE=k;try{localStorage.setItem('wm_gfx',k)}catch(e){}RSCL=p.rs;if(typeof ULTRA!=='undefined'){ULTRA.on=p.ultra&&GL2;ULTRA.ao=p.ao;ULTRA.grass=p.grass}try{resize()}catch(e){}}
+// automatic quality = what the game chose for this device; a quality the player picked is remembered between visits
+const AUTO0={};try{AUTO0.rs=RSCL;if(typeof ULTRA!=='undefined'){AUTO0.u=ULTRA.on;AUTO0.ao=ULTRA.ao;AUTO0.g=ULTRA.grass}}catch(e){}
+function applyAuto(){PRE=null;try{localStorage.removeItem('wm_gfx')}catch(e){}try{if(AUTO0.rs!==undefined)RSCL=AUTO0.rs;if(typeof ULTRA!=='undefined'&&AUTO0.u!==undefined){ULTRA.on=AUTO0.u;ULTRA.ao=AUTO0.ao;ULTRA.grass=AUTO0.g}resize()}catch(e){}}
+try{const g=localStorage.getItem('wm_gfx');if(g&&PRESETS[g])applyPreset(g)}catch(e){}
 // ---------- FPS meter ----------
 let fps=0,fN=0,fT=performance.now(),ftMs=0;(function tick(now){fN++;const dt=now-fT;if(dt>=1000){fps=Math.round(fN*1000/dt);ftMs=dt/fN;fN=0;fT=now}requestAnimationFrame(tick)})(performance.now());
 function rendererName(){if(typeof IS2D!=='undefined'&&IS2D)return '2D Canvas (fallback)';if(!gl)return 'none';let gpu='';try{const e=gl.getExtension('WEBGL_debug_renderer_info');if(e)gpu=gl.getParameter(e.UNMASKED_RENDERER_WEBGL)}catch(e){}return (GL2?'WebGL 2':'WebGL 1')+(gpu?' · '+gpu:'')}
@@ -5447,22 +5451,32 @@ const css=`#wmset{position:fixed;inset:0;z-index:61;background:#0b0f0a;overflow:
 #wmset dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13px;margin:0}#wmset dt{color:#a9b39a}#wmset dd{margin:0;word-break:break-word}
 #wmset .x{float:right;min-width:44px;height:44px;border-radius:10px;border:1px solid #4b5536;background:#2a3324;color:#fff;font-size:20px}
 #qbrow{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#qbrow .pri{flex:1 1 220px;font-size:17px}#fbnote{margin:8px 0;padding:10px;border:1px solid #a8322a;border-radius:10px;background:#2a1614;font-size:13px}
+#bCareer{display:none!important}#wmset details{margin-top:18px;border-top:1px solid #2c3626;padding-top:10px}#wmset summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:#a9b39a}#wmset summary::marker{color:#a9b39a}
 #wmbuild{margin-top:10px;font-size:11px;color:#7f8a73;text-align:center}`;
 const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 const ov=document.createElement('div');ov.id='wmset';ov.hidden=true;ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Settings');document.body.appendChild(ov);
-let diagT=null;
+let diagT=null,ADV=false;
 function drawSet(){const d=diag(),is2d=typeof IS2D!=='undefined'&&IS2D,compat=(()=>{try{return localStorage.getItem('wm_2d')==='1'}catch(e){return false}})();
+ const sOn=typeof sound==='undefined'||sound,mOn=!window.WM_MUSIC||WM_MUSIC.on(),vOn=!window.WM_VOICE||WM_VOICE.on();
  ov.innerHTML=`<div class="w"><button class="x" id="setX" aria-label="Close">✕</button><h2>Settings</h2>
- <h3>Graphics preset</h3><div class="opts">${Object.entries(PRESETS).map(([k,p])=>`<button data-pre="${k}" aria-pressed="${PRE===k}">${p.n}</button>`).join('')}</div>
+ <h3>Graphics quality</h3><div class="opts"><button data-pre="auto" aria-pressed="${PRE===null}">Auto</button>${Object.entries(PRESETS).map(([k,p])=>`<button data-pre="${k}" aria-pressed="${PRE===k}">${p.n}</button>`).join('')}</div>
+ <h3>Sound</h3><div class="opts"><button id="setSnd" aria-pressed="${sOn}">Sound effects: ${sOn?'on':'off'}</button><button id="setMus" aria-pressed="${mOn}">Music: ${mOn?'on':'off'}</button><button id="setVo" aria-pressed="${vOn}">Voices: ${vOn?'on':'off'}</button></div>
+ <details id="setAdv"${ADV?' open':''}><summary>Advanced</summary>
  <h3>Renderer</h3><div class="opts"><button id="setCompat" aria-pressed="${compat}">Compatibility mode (2D): ${compat?'on':'off'}</button>${is2d?'<button id="setRetry">Retry 3D</button>':''}</div>
  <h3>3D models</h3><div class="opts"><button id="setGlb" aria-pressed="${(()=>{try{return localStorage.getItem('wm_glb')!=='0'}catch(e){return true}})()}">Meshy models (preview): ${(()=>{try{return localStorage.getItem('wm_glb')!=='0'?'on':'off'}catch(e){return 'on'}})()}</button></div>
- <h3>Diagnostics</h3><dl id="setD"></dl></div>`;fillD()}
+ <h3>Details</h3><dl id="setD"></dl></details></div>`;
+ const adv=$('#setAdv');if(adv)adv.ontoggle=()=>{ADV=adv.open};
+ const tg=(id,get,set,lab)=>{const el=$('#'+id);if(el)el.onclick=()=>{const v=!get();set(v);el.setAttribute('aria-pressed',v);el.textContent=lab+': '+(v?'on':'off')}};
+ tg('setSnd',()=>typeof sound==='undefined'||sound,v=>{try{sound=v;localStorage.setItem('ifr_snd',v?'1':'0');const sb=$('#snd');if(sb){sb.setAttribute('aria-pressed',v);sb.textContent='Sound: '+(v?'on':'off')}}catch(e){}},'Sound effects');
+ tg('setMus',()=>!window.WM_MUSIC||WM_MUSIC.on(),v=>{window.WM_MUSIC&&WM_MUSIC.set(v)},'Music');
+ tg('setVo',()=>!window.WM_VOICE||WM_VOICE.on(),v=>{window.WM_VOICE&&WM_VOICE.set(v)},'Voices');
+ fillD()}
 function fillD(){const d=diag(),el=$('#setD');if(!el)return;el.innerHTML=[['Build',d.build],['Active renderer',d.renderer],['Graphics preset',d.preset],['Render scale',d.scale],['Ultra effects',d.ultra?'on':'off'],['Measured FPS',d.fps+' fps ('+d.frameMs+' ms/frame)'],['Viewport',d.viewport],['Context resets',d.ctxLost],['Fallback reason',d.reason||'—']].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');for(const f of WM_SETX)try{f(el)}catch(e){}}
 function openSet(){drawSet();ov.hidden=false;clearInterval(diagT);diagT=setInterval(fillD,1000)}
 function closeSet(){ov.hidden=true;clearInterval(diagT)}
 function retry3D(){try{localStorage.removeItem('wm_2d')}catch(e){}location.href=location.pathname+location.search.replace(/([?&])2d=1&?/,'$1').replace(/[?&]$/,'')+location.hash}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('#bSet,#setX,[data-pre],#setCompat,#setRetry,#bQB,#setGlb');if(!t)return;
- if(t.id==='bQB'){quickBattle();return}if(t.id==='bSet')openSet();else if(t.id==='setX')closeSet();else if(t.dataset.pre){applyPreset(t.dataset.pre);drawSet()}
+ if(t.id==='bQB'){quickBattle();return}if(t.id==='bSet')openSet();else if(t.id==='setX')closeSet();else if(t.dataset.pre){if(t.dataset.pre==='auto')applyAuto();else applyPreset(t.dataset.pre);drawSet()}
  else if(t.id==='setCompat'){let on=false;try{on=localStorage.getItem('wm_2d')==='1';if(on)localStorage.removeItem('wm_2d');else localStorage.setItem('wm_2d','1')}catch(_){}if(on)retry3D();else location.reload()}
  else if(t.id==='setRetry')retry3D();
  else if(t.id==='setGlb'){try{const on=localStorage.getItem('wm_glb')!=='0';localStorage.setItem('wm_glb',on?'0':'1')}catch(_){}location.reload()}});
@@ -7809,6 +7823,7 @@ for(const ev of ['pointerdown','touchend','click','keydown'])addEventListener(ev
 const _sp=showPause;showPause=function(){_sp();try{const sb=$('#snd');if(!sb||$('#mus'))return;const b=document.createElement('button');b.className='big';b.id='mus';b.setAttribute('aria-pressed',ON);b.textContent='Music: '+(ON?'on':'off');
  b.onclick=()=>{ON=!ON;b.setAttribute('aria-pressed',ON);b.textContent='Music: '+(ON?'on':'off');try{localStorage.setItem('wm_music',ON?'1':'0')}catch(e){}};sb.parentNode.insertBefore(b,sb.nextSibling)}catch(e){}};
 window.__WM&&(window.__WM.music=M);
+window.WM_MUSIC={on:()=>ON,set(v){ON=!!v;try{localStorage.setItem('wm_music',ON?'1':'0')}catch(e){}const b=document.getElementById('mus');if(b){b.setAttribute('aria-pressed',ON);b.textContent='Music: '+(ON?'on':'off')}}};
 })();
 
 // ===== Cinematic main menu: a live land, air and sea battle plays behind the title =====
@@ -7877,7 +7892,7 @@ function canDemo(){return glOK&&!(typeof IS2D!=='undefined'&&IS2D)&&!(typeof loc
 // --- hide the battle HUD while the menu is up ---
 let hidden=[];
 function hideHUD(){unhideHUD();document.body.classList.add('demo');let el=cv;const path=[];while(el&&el!==document.body){path.push(el);el=el.parentElement}
- for(const p of [document.body,...path.slice(1)])for(const c of p.children){if(c===ovEl||c.contains(cv)||c.contains(ovEl)||c.tagName==='STYLE'||c.tagName==='SCRIPT'||c.id==='howp'||c.id==='wmrot'||c.id==='wmperf')continue;c.classList.add('dhide');hidden.push(c)}}
+ for(const p of [document.body,...path.slice(1)])for(const c of p.children){if(c===ovEl||c.contains(cv)||c.contains(ovEl)||c.tagName==='STYLE'||c.tagName==='SCRIPT'||c.id==='howp'||c.id==='wmrot'||c.id==='wmperf'||c.id==='wmset'||c.id==='career')continue;c.classList.add('dhide');hidden.push(c)}}
 function unhideHUD(){for(const c of hidden)c.classList.remove('dhide');hidden=[];document.body.classList.remove('demo')}
 // --- the background battle ---
 const D={c:null,sp:[null,null],sea:[null,null],t0:0,nextR:0};
