@@ -1,0 +1,15 @@
+{
+  "name": "Overmarch: Land · Air · Sea",
+  "short_name": "Overmarch",
+  "description": "A 3D real-time strategy war game. Command land, air and sea forces in the Sardal campaign.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0e131a",
+  "theme_color": "#0e131a",
+  "icons": [
+    {"src": "assets/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "assets/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}
