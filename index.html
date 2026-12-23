@@ -154,6 +154,23 @@ button{font:inherit;color:inherit}
 <script>
 {
 'use strict';
+// ---------- memory safety for phones with less memory ----------
+// iPhone Safari closes a page that uses more memory than the phone allows, reloads it once, and then shows
+// "A problem repeatedly occurred". The game notes whether it was still open on screen when the last session ended:
+// pages that close normally (leaving the app, switching tabs, reloading) mark themselves first, so an unmarked end means
+// the phone closed the game. Then this load, and later ones, use lighter graphics: half-size textures, no detail
+// normal maps, a lower render resolution, lighter anti-aliasing and shadows. Choosing a graphics quality in Settings clears it.
+window.WM_SAFE=(()=>{try{
+ const prev=JSON.parse(localStorage.getItem('wm_boot')||'null');let safe=localStorage.getItem('wm_safe')==='1';
+ if(/[?&]safe=1/.test(location.search))safe=true;if(/[?&]safe=0/.test(location.search)){safe=false;localStorage.removeItem('wm_safe')}
+ if(prev&&prev.st==='run'&&Date.now()-prev.t<6*3600e3&&!safe){safe=true;localStorage.setItem('wm_safe','1');window.WM_SAFE_NEW=1}
+ const mark=st=>{try{localStorage.setItem('wm_boot',JSON.stringify({st,t:Date.now()}))}catch(e){}};
+ mark('run');addEventListener('pagehide',()=>mark('away'));addEventListener('beforeunload',()=>mark('away'));
+ document.addEventListener('visibilitychange',()=>mark(document.hidden?'away':'run'));
+ setInterval(()=>{if(!document.hidden)mark('run')},20000);
+ return safe}catch(e){return false}})();
+window.WM_SAFE_OFF=()=>{try{localStorage.removeItem('wm_safe')}catch(e){}};
+
 // ---------- constants ----------
 const T=32;let MW=120,MH=88,N=MW*MH,WW=MW*T,WH=MH*T;
 const $=s=>document.querySelector(s);
@@ -5363,7 +5380,7 @@ window.__WM&&(window.__WM.is2D=()=>IS2D);
 
 // ===== Milestone 1: Quick Battle (Desert Frontier), HQ radar, base roads, track animation,
 //       camera reset, Settings & diagnostics, fallback reason/retry, WebGL context-loss recovery =====
-var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.23-M6t',QB_ON=false,WM_2D_REASON='';
+var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.23-M6u',QB_ON=false,WM_2D_REASON='';
 const QB_SEED=40812;   // fixed map seed: every Quick Battle uses the same Desert Frontier map
 (function(){
 // ---------- deterministic map for Quick Battle ----------
@@ -5436,11 +5453,11 @@ setInterval(addResetBtn,1000);
 // ---------- graphics presets ----------
 const PRESETS={low:{n:'Low',rs:.75,ultra:false,ao:false,grass:false},medium:{n:'Medium',rs:.875,ultra:false,ao:false,grass:true},high:{n:'High',rs:1,ultra:true,ao:false,grass:true},ultra:{n:'Ultra',rs:1,ultra:true,ao:true,grass:true}};
 let PRE=null;try{PRE=localStorage.getItem('wm_gfx')}catch(e){}
-function applyPreset(k){const p=PRESETS[k];if(!p)return;PRE=k;try{localStorage.setItem('wm_gfx',k)}catch(e){}RSCL=p.rs;if(typeof ULTRA!=='undefined'){ULTRA.on=p.ultra&&GL2;ULTRA.ao=p.ao;ULTRA.grass=p.grass}try{resize()}catch(e){}}
+function applyPreset(k,boot){const p=PRESETS[k];if(!p)return;PRE=k;if(!boot&&window.WM_SAFE){WM_SAFE_OFF();try{toast('Full graphics return the next time the game opens',1)}catch(e){}}try{localStorage.setItem('wm_gfx',k)}catch(e){}RSCL=p.rs;if(typeof ULTRA!=='undefined'){ULTRA.on=p.ultra&&GL2;ULTRA.ao=p.ao;ULTRA.grass=p.grass}try{resize()}catch(e){}}
 // automatic quality = what the game chose for this device; a quality the player picked is remembered between visits
 const AUTO0={};try{AUTO0.rs=RSCL;if(typeof ULTRA!=='undefined'){AUTO0.u=ULTRA.on;AUTO0.ao=ULTRA.ao;AUTO0.g=ULTRA.grass}}catch(e){}
 function applyAuto(){PRE=null;try{localStorage.removeItem('wm_gfx')}catch(e){}try{if(AUTO0.rs!==undefined)RSCL=AUTO0.rs;if(typeof ULTRA!=='undefined'&&AUTO0.u!==undefined){ULTRA.on=AUTO0.u;ULTRA.ao=AUTO0.ao;ULTRA.grass=AUTO0.g}resize()}catch(e){}}
-try{const g=localStorage.getItem('wm_gfx');if(g&&PRESETS[g])applyPreset(g)}catch(e){}
+try{const g=localStorage.getItem('wm_gfx');if(g&&PRESETS[g])applyPreset(g,1)}catch(e){}
 // ---------- FPS meter ----------
 let fps=0,fN=0,fT=performance.now(),ftMs=0;(function tick(now){fN++;const dt=now-fT;if(dt>=1000){fps=Math.round(fN*1000/dt);ftMs=dt/fN;fN=0;fT=now}requestAnimationFrame(tick)})(performance.now());
 function rendererName(){if(typeof IS2D!=='undefined'&&IS2D)return '2D Canvas (fallback)';if(!gl)return 'none';let gpu='';try{const e=gl.getExtension('WEBGL_debug_renderer_info');if(e)gpu=gl.getParameter(e.UNMASKED_RENDERER_WEBGL)}catch(e){}return (GL2?'WebGL 2':'WebGL 1')+(gpu?' · '+gpu:'')}
@@ -5511,6 +5528,8 @@ cv.addEventListener('webglcontextrestored',()=>{try{glRestore();if(running&&!was
  catch(err){console.error('restore',err);toast('Graphics could not be restored. Reload to continue in 3D.',1)}},false);
 window.addEventListener('orientationchange',()=>setTimeout(()=>{try{resize()}catch(e){}},250));
 })();
+// tell the player once why the graphics are lighter (see p_safe.js)
+try{if(window.WM_SAFE_NEW)setTimeout(()=>{try{toast('This phone ran low on memory, so lighter graphics are on. You can change it in Settings.',1)}catch(e){}},3500)}catch(e){}
 
 // ===== Art of War 3–style touch HUD: minimap top-left, strength bar top-centre, resources top-right,
 //       action column on the right edge, named unit cards along the bottom, floating unit name tags =====
@@ -6534,8 +6553,8 @@ const LK=(()=>{const m=/[?&]bl=([\d.,]+)/.exec(location.search);const d=[3.1,.55
 const DBG=((location.search.match(/bdbg=([\w,]+)/)||[])[1]||'').split(',');
 // phones: 1K model textures and at most 2x pixel density keep GPU memory well inside what iOS allows a web page
 const PHONE=(()=>{try{return matchMedia('(pointer:coarse)').matches}catch(e){return false}})();
-const TSB=t=>PHONE&&!/[?&]bdbg=hires/.test(location.search)?1024:t;
-const DPRB=()=>Math.min(DPR,PHONE?2:3);
+const TSB=t=>(window.WM_SAFE||PHONE)&&!/[?&]bdbg=hires/.test(location.search)?1024:t;// lighter graphics: 1024 files, drawn at 512 (see the texture limit set on the engine)
+const DPRB=()=>Math.min(DPR,window.WM_SAFE?1.5:PHONE?2:3);
 const LOG=(...a)=>{try{console.log('[bab]',...a)}catch(e){}};
 
 // ---------- 1. keep CPU copies of what the game uploads to WebGL (static geometry, data textures) ----------
@@ -6572,6 +6591,8 @@ async function boot(){
  cv.parentNode.insertBefore(bcv,cv);bcv.width=2;bcv.height=2; // sized on the first battle frame (the menu shows still art)
  bcv.addEventListener('webglcontextlost',e=>{e.preventDefault();fail(new Error('the phone released the 3D view (memory)'))},false);
  engine=new BABYLON.Engine(bcv,false,{preserveDrawingBuffer:false,stencil:true,antialias:false,alpha:false,powerPreference:'high-performance',doNotHandleContextLost:true},false);addEventListener('pagehide',()=>{try{engine&&engine.dispose()}catch(e){}});
+ // lighter graphics (p_safe.js): every picture texture is drawn at most 512 pixels wide (render targets and shadows have their own limit)
+ if(window.WM_SAFE)try{const c=engine.getCaps();c.maxTextureSize=Math.min(c.maxTextureSize,512)}catch(e){}
  // iPhone guard: the bloom blur reads the GPU's varying limit; some browsers report 0, which breaks the blur shader
  const CAPS=engine.getCaps();if(!(CAPS.maxVaryingVectors>=8))CAPS.maxVaryingVectors=8;
  for(const C of [BABYLON.ThinBlurPostProcess,BABYLON.BlurPostProcess]){const P=C&&C.prototype;if(P&&Object.prototype.hasOwnProperty.call(P,'_glslFloat')){const f=P._glslFloat;P._glslFloat=function(x,d){return f.call(this,typeof x==='number'&&isFinite(x)?x:0,d)}}}
@@ -6584,7 +6605,7 @@ async function boot(){
  scene.environmentIntensity=LK[1];
  scene.fogMode=BABYLON.Scene.FOGMODE_EXP2;scene.fogDensity=.011;scene.fogColor=new BABYLON.Color3(.80,.73,.62);
  for(let i=0;i<4;i++){const p=new BABYLON.PointLight('pl'+i,V3(0,-50,0),scene);p.intensity=0;p.range=2;p.falloffType=BABYLON.Light.FALLOFF_STANDARD;PLS.push(p)}
- csm=new BABYLON.CascadedShadowGenerator(2048,sun);csm.numCascades=PHONE&&!DBG.includes('hishadow')?2:3;csm.lambda=.8;csm.shadowMaxZ=60;csm.stabilizeCascades=true;csm.depthClamp=true;
+ csm=new BABYLON.CascadedShadowGenerator(window.WM_SAFE?1024:2048,sun);csm.numCascades=(PHONE||window.WM_SAFE)&&!DBG.includes('hishadow')?2:3;csm.lambda=.8;csm.shadowMaxZ=60;csm.stabilizeCascades=true;csm.depthClamp=true;
  csm.usePercentageCloserFiltering=true;csm.filteringQuality=PHONE&&!DBG.includes('hishadow')?BABYLON.ShadowGenerator.QUALITY_MEDIUM:BABYLON.ShadowGenerator.QUALITY_HIGH;csm.bias=.0016;csm.normalBias=.012;csm.darkness=.12;if(/[?&]bdbg=nosh/.test(location.search))sun.shadowEnabled=false;
  registerPlugin();makeShared();
  const hdr=EXTRA.then(()=>{const u=packed('goegap_1k.hdr');if(u){scene.environmentTexture=new BABYLON.HDRCubeTexture(u,scene,128,false,true,false,true)}}).catch(e=>console.warn('[bab] sky',e));
@@ -6915,7 +6936,7 @@ const NRMV=1;// remade models: a new address so no phone shows the old picture o
 const NTINT={fed:[.9,.8,.78],con:[.6,.72,.67],mer:[.72,.72,.74]};
 function texMat(key,mr,team,amt,camo){let nn0='van';try{nn0=typeof natOf==='function'?natOf(team):'van'}catch(e){}const id=key+'|'+team+'|'+amt+'|'+nn0;if(MAT[id])return MAT[id];const m=pbr('m_'+key,{env:.9});const TS=TSB(TEXR_SH.data.TS);
  m.albedoTexture=urlTex('assets/tex/'+key+'_b'+TS+'.jpg'+(TEXV[key]?'?v='+TEXV[key]:''),false,true);
- if(NRM.has(key)&&!DBG.includes('nonrm')){const nt=urlTex('assets/tex/'+key+'_n.webp?v='+NRMV,false,true);nt.gammaSpace=false;m.bumpTexture=nt;m.invertNormalMapX=DBG.includes('nfx');m.invertNormalMapY=!DBG.includes('nfy0')}
+ if(NRM.has(key)&&!DBG.includes('nonrm')&&!window.WM_SAFE){const nt=urlTex('assets/tex/'+key+'_n.webp?v='+NRMV,false,true);nt.gammaSpace=false;m.bumpTexture=nt;m.invertNormalMapX=DBG.includes('nfx');m.invertNormalMapY=!DBG.includes('nfy0')}
  if(mr){m.metallicTexture=urlTex('assets/tex/'+key+'_mr.jpg',false,true);m.useRoughnessFromMetallicTextureGreen=true;m.useMetallnessFromMetallicTextureBlue=true;m.useRoughnessFromMetallicTextureAlpha=false;m.useAmbientOcclusionFromMetallicTextureRed=false;m.metallic=.85;m.roughness=1}
  else{m.metallic=0;m.roughness=.8}
  try{const nn=typeof natOf==='function'?natOf(team):'van',bare=!/_(fed|con)$/.test(key)&&!/^(u_)?(tanker|radar_site|jam|mersw|lcraft|qbDish)$/.test(key);
@@ -7234,7 +7255,7 @@ function post(){
  const MOB=(()=>{try{const u=navigator.userAgent;return /iPad|iPhone|iPod|Android/.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||matchMedia('(pointer:coarse)').matches}catch(e){return false}})();
  if(!MOB&&!/[?&]bdbg=noao/.test(location.search))try{const ao=new BABYLON.SSAO2RenderingPipeline('ao',scene,{ssaoRatio:.5,blurRatio:1},[camB],true);ao.radius=.9;ao.totalStrength=1.35;ao.base=.12;ao.samples=16;ao.maxZ=80;ao.expensiveBlur=true}catch(e){console.warn('[bab] ao',e)}
  const pp=new BABYLON.DefaultRenderingPipeline('pp',true,scene,[camB]);PIPE=pp;
- pp.samples=4;pp.fxaaEnabled=false;pp.bloomEnabled=true;pp.bloomThreshold=.85;pp.bloomWeight=.3;pp.bloomKernel=48;pp.bloomScale=.5;
+ pp.samples=window.WM_SAFE?1:4;pp.fxaaEnabled=!!window.WM_SAFE;pp.bloomEnabled=true;pp.bloomThreshold=.85;pp.bloomWeight=.3;pp.bloomKernel=window.WM_SAFE?24:48;pp.bloomScale=.5;
  pp.imageProcessingEnabled=true;const ip=pp.imageProcessing;ip.toneMappingEnabled=true;ip.toneMappingType=LK[4]===2?2:BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
  ip.exposure=LK[2];ip.contrast=LK[3];ip.vignetteEnabled=true;ip.vignetteWeight=1.6;ip.vignetteColor=new BABYLON.Color4(.12,.08,.04,0);
  // film grain off: animated grain redrew a new noise pattern every frame, which read as screen flicker; lighter sharpening so fine texture does not shimmer
