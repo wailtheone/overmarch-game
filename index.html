@@ -229,7 +229,7 @@ function connected(pts){
  return pts.every(([a,b])=>seen[Math.floor(b)*MW+Math.floor(a)]);
 }
 function renderBg(){
- const BGS=Math.min(1,Math.sqrt(10.9e6/(WW*WH)));bgC.width=Math.round(WW*BGS);bgC.height=Math.round(WH*BGS);const g=bgC.getContext('2d');g.setTransform(BGS,0,0,BGS,0,0);
+ const BGS=Math.min(1,Math.sqrt((typeof WM_WANT_BAB!=='undefined'&&WM_WANT_BAB?2.7e6:10.9e6)/(WW*WH)));bgC.width=Math.round(WW*BGS);bgC.height=Math.round(WH*BGS);const g=bgC.getContext('2d');g.setTransform(BGS,0,0,BGS,0,0);
  // low-res painted ground from noise
  const LW=MW*8,LH=MH*8,lo=document.createElement('canvas');lo.width=LW;lo.height=LH;const lg2=lo.getContext('2d'),img=lg2.createImageData(LW,LH),px=img.data;
  const n1=mkNoise(10,8),n2=mkNoise(30,24),n3=mkNoise(90,70);
@@ -3112,8 +3112,9 @@ function gfxInit(){
   PR.lit=prog(VS_LIT2,FS_LIT2,['aP','aN','aC']);PR.gnd=prog(VS_GND2,FS_GND2,['aP','aN','aU']);PR.wat=prog(VS_WAT,FS_WAT2,['aP','aS']);PR.dep=prog(VS_DEP,FS_DEP,['aP']);
   TEX.det=detailTex();
   // shadow map
-  const smT=mkTex(SM_RES,SM_RES,gl.NEAREST),smD=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,smD);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,SM_RES,SM_RES);
-  GFX.sm={tex:smT,fb:mkFB(smT,smD)};if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){GFX.sm=null;SHON=0}
+  const smN=typeof WM_WANT_BAB!=='undefined'&&WM_WANT_BAB?16:SM_RES;// 100 MB at full size: only the classic renderer needs it (see smGrow)
+  const smT=mkTex(smN,smN,gl.NEAREST),smD=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,smD);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,smN,smN);
+  GFX.sm={tex:smT,fb:mkFB(smT,smD),rb:smD,n:smN};if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){GFX.sm=null;SHON=0}
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   TEX.white=mkTex(1,1,gl.NEAREST,new Uint8Array([255,255,255,255]));
   BUF.fs=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,BUF.fs);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
@@ -3150,7 +3151,8 @@ function lightMatrix(){const cx=(viewBox.x0+viewBox.x1)/2/T,cz=(viewBox.y0+viewB
  const lx=V[0]*cx+V[4]*0+V[8]*cz+V[12],ly=V[1]*cx+V[5]*0+V[9]*cz+V[13];const tx=2*r/SM_RES,sx=Math.round(lx/tx)*tx,sy=Math.round(ly/tx)*tx;
  return mMul(mOrtho(sx-r,sx+r,sy-r,sy+r,1,140),V)}
 function drawFS(){gl.bindBuffer(gl.ARRAY_BUFFER,BUF.fs);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,8,0);gl.drawArrays(gl.TRIANGLES,0,3)}
-function shadowPass(){if(!GFX.sm||!SHON)return;LVP=lightMatrix();
+function smGrow(){const m=GFX.sm;gl.bindTexture(gl.TEXTURE_2D,m.tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,SM_RES,SM_RES,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.bindRenderbuffer(gl.RENDERBUFFER,m.rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,SM_RES,SM_RES);m.n=SM_RES}
+function shadowPass(){if(!GFX.sm||!SHON)return;if(GFX.sm.n!==SM_RES)smGrow();LVP=lightMatrix();
  gl.bindFramebuffer(gl.FRAMEBUFFER,GFX.sm.fb);gl.viewport(0,0,SM_RES,SM_RES);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.depthMask(true);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,3);
  gl.useProgram(PR.dep.p);for(let i=0;i<5;i++)gl.disableVertexAttribArray(i);gl.uniformMatrix4fv(PR.dep.u.uLVP,false,LVP);
@@ -5367,7 +5369,7 @@ window.__WM&&(window.__WM.is2D=()=>IS2D);
 
 // ===== Milestone 1: Quick Battle (Desert Frontier), HQ radar, base roads, track animation,
 //       camera reset, Settings & diagnostics, fallback reason/retry, WebGL context-loss recovery =====
-var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.23-M6v',QB_ON=false,WM_2D_REASON='';
+var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.23-M6w',QB_ON=false,WM_2D_REASON='';
 const QB_SEED=40812;   // fixed map seed: every Quick Battle uses the same Desert Frontier map
 (function(){
 // ---------- deterministic map for Quick Battle ----------
@@ -6544,14 +6546,26 @@ const LOG=(...a)=>{try{console.log('[bab]',...a)}catch(e){}};
 
 // ---------- 1. keep CPU copies of what the game uploads to WebGL (static geometry, data textures) ----------
 const BFM=new WeakMap(),TXM=new WeakMap();
+// The classic renderer still prepares its pictures and models (Babylon reads the copies below), but it draws only if the 3D engine
+// fails, or to paint a menu icon. So its big uploads wait here and reach the GPU the first time a classic draw really uses them.
+let DIET=MODE==='babylon';const LZB=new Map(),LZT=new Map(),LZ={b:0,t:0};
 function hook(g){if(g.__bab)return;g.__bab=1;let unit=0;const bound=new Map(),bb={};
  const at=g.activeTexture.bind(g),bt=g.bindTexture.bind(g),ti=g.texImage2D.bind(g),bnd=g.bindBuffer.bind(g),bd=g.bufferData.bind(g);
  g.activeTexture=u=>{unit=u-g.TEXTURE0;at(u)};
  g.bindTexture=(t,x)=>{if(t===g.TEXTURE_2D)bound.set(unit,x);bt(t,x)};
- g.texImage2D=function(...a){ti(...a);try{if(a[0]!==g.TEXTURE_2D||a[1]!==0)return;const tx=bound.get(unit);if(!tx)return;let m=TXM.get(tx);if(!m){m={ver:0};TXM.set(tx,m)}
+ const lzT=()=>{if(!LZT.size)return;const u0=unit;for(const [u,x] of bound){const e=x&&LZT.get(x);if(!e)continue;LZT.delete(x);LZ.t++;const f=g.getParameter(g.UNPACK_FLIP_Y_WEBGL);at(g.TEXTURE0+u);bt(g.TEXTURE_2D,x);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,e.f);ti(...e.a);if(e.mip)gm(g.TEXTURE_2D);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,f)}at(g.TEXTURE0+u0)};
+ const lzB=b=>{const e=LZB.get(b);if(!e)return;LZB.delete(b);LZ.b++;bd(g.ARRAY_BUFFER,e,g.STATIC_DRAW)};
+ const gm=g.generateMipmap.bind(g),vp=g.vertexAttribPointer.bind(g),bs=g.bufferSubData.bind(g),db=g.deleteBuffer.bind(g),dt=g.deleteTexture.bind(g);
+ g.generateMipmap=t=>{const e=t===g.TEXTURE_2D&&LZT.get(bound.get(unit));if(e)e.mip=1;else gm(t)};
+ g.vertexAttribPointer=function(){if(LZB.size)lzB(bb[g.ARRAY_BUFFER]);vp(...arguments)};
+ g.bufferSubData=function(t){if(LZB.size&&t===g.ARRAY_BUFFER)lzB(bb[t]);bs(...arguments)};
+ g.deleteBuffer=b=>{LZB.delete(b);db(b)};g.deleteTexture=t=>{LZT.delete(t);dt(t)};
+ for(const f of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced'])if(g[f]){const o=g[f].bind(g);g[f]=function(){lzT();o(...arguments)}}
+ g.texImage2D=function(...a){const tb=a[0]===g.TEXTURE_2D&&a[1]===0?bound.get(unit):null;
+  if(DIET&&tb&&a.length===6&&a[5]&&(a[5].naturalWidth||a[5].width)*(a[5].naturalHeight||a[5].height)>=65536)LZT.set(tb,{a,f:g.getParameter(g.UNPACK_FLIP_Y_WEBGL)});else{if(tb)LZT.delete(tb);ti(...a)}try{if(a[0]!==g.TEXTURE_2D||a[1]!==0)return;const tx=bound.get(unit);if(!tx)return;let m=TXM.get(tx);if(!m){m={ver:0};TXM.set(tx,m)}
   if(a.length>=9){m.w=a[3];m.h=a[4];m.fmt=a[6];m.data=a[8]?(a[8].slice?a[8].slice():a[8]):null;m.src=null}else{m.src=a[5];m.data=null;m.w=a[5].width;m.h=a[5].height}m.ver++}catch(e){}};
  g.bindBuffer=(t,b)=>{bb[t]=b;bnd(t,b)};
- g.bufferData=function(t,d,u){bd(...arguments);try{const b=bb[t];if(!b||t!==g.ARRAY_BUFFER)return;let m=BFM.get(b);if(!m){m={ver:0};BFM.set(b,m)}
+ g.bufferData=function(t,d,u){if(t===g.ARRAY_BUFFER&&bb[t]){if(DIET&&u===g.STATIC_DRAW&&d instanceof Float32Array&&d.length>1024)LZB.set(bb[t],d);else{LZB.delete(bb[t]);bd(...arguments)}}else bd(...arguments);try{const b=bb[t];if(!b||t!==g.ARRAY_BUFFER)return;let m=BFM.get(b);if(!m){m={ver:0};BFM.set(b,m)}
   if(u===g.STATIC_DRAW&&d instanceof Float32Array){m.data=d.length*4===d.buffer.byteLength?d:d.slice();m.ver++}else if(m.data){m.data=null;m.ver++}}catch(e){}}}
 const _gc=HTMLCanvasElement.prototype.getContext;
 HTMLCanvasElement.prototype.getContext=function(t,o){const c=_gc.call(this,t,o);if(c&&(t==='webgl2'||t==='webgl'||t==='experimental-webgl')&&this===cv)try{hook(c)}catch(e){}return c};
@@ -6559,16 +6573,44 @@ HTMLCanvasElement.prototype.getContext=function(t,o){const c=_gc.call(this,t,o);
 // ---------- 2. load Babylon.js and the packed assets ----------
 const AS=f=>'assets/bab/'+f;
 function script(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.async=true;s.onload=ok;s.onerror=()=>no(new Error('could not load '+src));document.head.appendChild(s)})}
-function packed(key){const A=window.__AS;if(!A||!A[key])return null;const b=atob(A[key]);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);delete A[key];return URL.createObjectURL(new Blob([u]))}
+function packed(key,raw){const A=window.__AS;if(!A||!A[key])return null;const b=atob(A[key]);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);delete A[key];return raw?u:URL.createObjectURL(new Blob([u]))}
 function dataURLBlob(d){const i=d.indexOf(',');const mime=d.slice(5,d.indexOf(';'));const b=atob(d.slice(i+1));const u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);return URL.createObjectURL(new Blob([u],{type:mime}))}
 const LIBS=script(AS('babylon.js')).then(()=>script(AS('babylon.loaders.js')));
 const EXTRA=Promise.allSettled([script(AS('goegap_1k.js')),script(AS('wpn.js')),script(AS('mod.js')),script(AS('props.js')),script(AS('trees.js')),script(AS('scn2.js'))]);
+
+// ---------- 2b. phone-native compressed textures (ASTC) ----------
+// The phone's GPU reads these directly, so a picture takes 4 to 9 times less memory than an unpacked JPG, and nothing has to be decoded.
+// Phones also get the 2048-pixel building textures this way. Files: assets/astc/*.ktx (KTX 1, gzip). Anything missing, or a device
+// without ASTC, uses the original pictures.
+const ACN=new Set('air_b air_con_b air_fed_b air_mr air_n bar_b bar_con_b bar_fed_b bar_mr bar_n cannon_b cannon_con_b cannon_mr cannon_n cy_b cy_con_b cy_fed_b cy_mr cy_n dep_b dep_mr dep_n drone_b drone_mr drone_n fac_b fac_con_b fac_fed_b fac_mr fac_n flak_b flak_con_b flak_mr flak_n g_Barrel_01_0 g_Barrel_01_1 g_Barrel_01_2 g_Barrel_02_0 g_Barrel_02_1 g_Barrel_02_2 g_aa_launcher_0 g_aa_launcher_1 g_aa_launcher_2 g_ammo_box_0 g_ammo_box_1 g_ammo_box_2 g_at_launcher_0 g_at_launcher_1 g_at_launcher_2 g_brg_0_0 g_brg_0_1 g_brg_0_2 g_carbine_0 g_carbine_1 g_carbine_2 g_date_palm_0 g_date_palm_1 g_date_palm_2 g_didelta_spinosa_0 g_didelta_spinosa_1 g_didelta_spinosa_2 g_dry_branches_medium_01_0 g_dry_branches_medium_01_1 g_dry_branches_medium_01_2 g_gtr_0_0 g_namaqualand_boulder_02_0 g_namaqualand_boulder_02_1 g_namaqualand_boulder_02_2 g_namaqualand_boulder_04_0 g_namaqualand_boulder_04_1 g_namaqualand_boulder_04_2 g_namaqualand_boulder_05_0 g_namaqualand_boulder_05_1 g_namaqualand_boulder_05_2 g_oil_pump_0 g_oil_pump_1 g_oil_pump_2 g_old_military_crate_0 g_old_military_crate_1 g_old_military_crate_2 g_propane_tank_0 g_propane_tank_1 g_propane_tank_2 g_sand_rocks_small_01_0 g_sand_rocks_small_01_1 g_sand_rocks_small_01_2 g_searsia_lucida_0 g_searsia_lucida_1 g_searsia_lucida_2 g_sfir_B_0 g_shrub_01_0 g_shrub_01_1 g_shrub_01_2 g_shrub_02_0 g_shrub_02_1 g_shrub_02_2 g_shrub_04_0 g_shrub_04_1 g_shrub_04_2 g_sniper_0 g_sniper_1 g_sniper_2 g_toolkit_0 g_toolkit_1 g_toolkit_2 g_wallseg_0 g_wallseg_1 g_wallseg_2 hpad_b hpad_con_b hpad_fed_b hpad_mr hpad_n jam_b mersw_b navy_b navy_con_b navy_fed_b navy_mr navy_n pat_b pat_con_b pat_mr pat_n pow_b pow_con_b pow_fed_b pow_mr pow_n qbDish_b qbDish_mr qbDish_n rad_b rad_con_b rad_fed_b rad_mr rad_n radar_site_b ref_b ref_con_b ref_fed_b ref_mr ref_n s_sol_aa_b s_sol_aa_mr s_sol_at_b s_sol_at_mr s_sol_eng2_b s_sol_eng2_mr s_sol_marine_b s_sol_marine_mr s_sol_med_b s_sol_med_mr s_sol_snp2_b s_sol_snp2_mr sam_b sam_con_b sam_fed_b sam_mr sam_n sw_b sw_con_b sw_fed_b t_aerial_asphalt_01_diff t_aerial_grass_rock_diff t_aerial_grass_rock_nor t_aerial_ground_rock_diff t_aerial_sand_diff t_aerial_sand_nor t_asphalt_snow_diff t_coast_sand_01_diff t_concrete_floor_02_diff t_forrest_ground_01_diff t_snow_02_diff t_snow_03_diff t_snow_field_aerial_diff t_snow_field_aerial_nor tur_b tur_con_b tur_fed_b tur_mr tur_n u_aav_b u_aav_con_b u_aav_fed_b u_aav_mr u_art_b u_art_con_b u_art_fed_b u_art_mr u_bb_b u_bb_mr u_bb_n u_cr_b u_cr_mr u_cr_n u_cv_b u_cv_mr u_cv_n u_dd_b u_dd_con_b u_dd_fed_b u_dd_mr u_dd_n u_drone_b u_drone_mr u_ffg_b u_ffg_mr u_ffg_n u_ftr_b u_ftr_mr u_harv_b u_harv_con_b u_harv_fed_b u_harv_mr u_heli_b u_heli_con_b u_heli_fed_b u_heli_mr u_jet_b u_jet_mr u_lcraft_b u_light_b u_light_con_b u_light_fed_b u_light_mr u_mbt_b u_mbt_con_b u_mbt_fed_b u_mbt_mr u_mcv_b u_mcv_con_b u_mcv_fed_b u_mcv_mr u_pt_b u_pt_con_b u_pt_fed_b u_pt_mr u_pt_n u_sub_b u_sub_con_b u_sub_fed_b u_sub_mr u_sub_n u_tanker_b'.split(' ')),ACV=1;let ASTC=false;const ACS={ok:0,bad:0};
+function astcOf(u){if(!ASTC||typeof u!=='string')return null;const m=/^assets\/(?:tex\/(.+?)_(b|mr|n)(?:1024|2048)?|bab\/tex\/(.+?))\.(?:jpg|webp)(?:\?|$)/.exec(u);if(!m)return null;
+ const k=m[3]?'t_'+m[3]:m[1]+'_'+m[2];return ACN.has(k)?'assets/astc/'+k+'.ktx?v='+ACV:null}
+function astcInit(){if(/[?&]astc=0/.test(location.search)||typeof DecompressionStream==='undefined'||!engine.getCaps().astc)return;ASTC=true;
+ const loadData=(data,tex,cb)=>{const src=new Uint8Array(data.buffer||data,data.byteOffset||0,data.byteLength);
+  const bad=e=>{ACS.bad++;console.warn('[bab] compressed texture',e);cb(0,0,false,false,()=>{},true)};
+  const go=ab=>{if(tex._isDisposed||!engine||engine.isDisposed)return;const h=new DataView(ab);if(ab.byteLength<64||h.getUint32(12,true)!==0x04030201)return bad('not a KTX file');
+   const f=h.getUint32(28,true),w=h.getUint32(36,true),hh=h.getUint32(40,true),n=h.getUint32(56,true);let o=64+h.getUint32(60,true);const L=[];
+   for(let i=0;i<n;i++){const z=h.getUint32(o,true);L.push(new Uint8Array(ab,o+4,z));o+=4+z+(3-(z+3)%4)}
+   cb(w,hh,true,true,()=>{tex.format=f;for(let i=0;i<n;i++)engine._uploadCompressedDataToTextureDirectly(tex,f,Math.max(1,w>>i),Math.max(1,hh>>i),L[i],0,i);ACS.ok++})};
+  if(src[0]===0x1f&&src[1]===0x8b)new Response(new Blob([src]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer().then(go).catch(bad);else go(src.slice().buffer)};
+ BABYLON.registerTextureLoader('.ktx',async()=>({supportCascades:false,loadCubeData(){throw new Error('no cube maps here')},loadData}))}
+// scenery and weapon models: point their built-in pictures at the compressed files
+async function astcGlb(file,u8){if(!ASTC)return null;const d=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),jl=d.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(u8.subarray(20,20+jl)));
+ const base='g_'+file.replace(/\.glb$/,'')+'_',ims=(j.images||[]).map((im,i)=>[im,base+i]).filter(x=>x[0].bufferView!==undefined&&ACN.has(x[1]));if(!ims.length)return null;
+ const got=await Promise.all(ims.map(async x=>{const r=await fetch('assets/astc/'+x[1]+'.ktx?v='+ACV);if(!r.ok)throw new Error(x[1]+' '+r.status);return new Uint8Array(await r.arrayBuffer())}));
+ // rebuild the model file: same shapes, but the old pictures are cut out and the compressed ones put in
+ const bin=u8.subarray(20+jl+8),cut=new Set(ims.map(x=>x[0].bufferView)),P=[];let off=0;const add=b=>{const o=off;P.push([o,b]);off+=b.length+(4-b.length%4)%4;return o};
+ j.bufferViews.forEach((v,i)=>{if(!cut.has(i)){v.byteOffset=add(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength))}});
+ ims.forEach(([im],i)=>{const v=j.bufferViews[im.bufferView];v.byteOffset=add(got[i]);v.byteLength=got[i].length;im.mimeType='image/ktx'});j.buffers[0].byteLength=off;
+ const js=new TextEncoder().encode(JSON.stringify(j)),pj=js.length+(4-js.length%4)%4,out=new Uint8Array(28+pj+off),v=new DataView(out.buffer);
+ v.setUint32(0,0x46546C67,true);v.setUint32(4,2,true);v.setUint32(8,out.length,true);v.setUint32(12,pj,true);v.setUint32(16,0x4E4F534A,true);out.fill(32,20,20+pj);out.set(js,20);
+ v.setUint32(20+pj,off,true);v.setUint32(24+pj,0x004E4942,true);for(const [o,b] of P)out.set(b,28+pj+o);return out}
 
 // ---------- 3. engine, scene, camera, light ----------
 let ACTIVE=false,engine=null,scene=null,camB=null,sun=null,csm=null,bcv=null,READY=false,FAILED=false;const PLS=[];
 const V3=(x,y,z)=>new BABYLON.Vector3(x,y,z);
 const lin=c=>[Math.pow(c[0],2.2),Math.pow(c[1],2.2),Math.pow(c[2],2.2)];
-function fail(e){FAILED=true;READY=false;ACTIVE=false;try{if(typeof DRS!=='undefined')DRS=null}catch(err){}ST.state='failed';ST.err=(e&&e.message)||String(e);console.error('[bab] falling back to the classic renderer:',e);
+function fail(e){FAILED=true;DIET=false;READY=false;ACTIVE=false;try{if(typeof DRS!=='undefined')DRS=null}catch(err){}ST.state='failed';ST.err=(e&&e.message)||String(e);console.error('[bab] falling back to the classic renderer:',e);
  try{cv.style.opacity='';if(bcv)bcv.style.display='none';resize()}catch(err){}}
 async function boot(){
  await LIBS;if(FAILED)return;
@@ -6581,7 +6623,7 @@ async function boot(){
  // iPhone guard: the bloom blur reads the GPU's varying limit; some browsers report 0, which breaks the blur shader
  const CAPS=engine.getCaps();if(!(CAPS.maxVaryingVectors>=8))CAPS.maxVaryingVectors=8;
  for(const C of [BABYLON.ThinBlurPostProcess,BABYLON.BlurPostProcess]){const P=C&&C.prototype;if(P&&Object.prototype.hasOwnProperty.call(P,'_glslFloat')){const f=P._glslFloat;P._glslFloat=function(x,d){return f.call(this,typeof x==='number'&&isFinite(x)?x:0,d)}}}
- engine.disableManifestCheck=true;
+ engine.disableManifestCheck=true;try{astcInit()}catch(e){ASTC=false;console.warn('[bab] compressed textures off',e)}
  scene=new BABYLON.Scene(engine);scene.useRightHandedSystem=true;scene.clearColor=new BABYLON.Color4(.16,.15,.12,1);scene.skipPointerMovePicking=true;scene.autoClearDepthAndStencil=true;
  scene.blockMaterialDirtyMechanism=false;
  camB=new BABYLON.FreeCamera('wmcam',V3(0,10,10),scene);camB.minZ=.5;camB.maxZ=220;camB.fov=.72;camB.inputs.clear();
@@ -6830,7 +6872,9 @@ function rawTex(cap,o={}){if(!cap)return null;let t;
  else if(cap.src){let url=null;if(cap.src.toDataURL)url=cap.src.toDataURL();else if(cap.src.src)url=cap.src.src;if(!url)return null;if(url.startsWith('data:'))url=dataURLBlob(url);
   t=new BABYLON.Texture(url,scene,!o.mip,false,BABYLON.Texture.TRILINEAR_SAMPLINGMODE,null,null,null,false,undefined,undefined,undefined,undefined,'.png')}
  t.wrapU=t.wrapV=o.rep?BABYLON.Texture.WRAP_ADDRESSMODE:BABYLON.Texture.CLAMP_ADDRESSMODE;if(o.mip)t.anisotropicFilteringLevel=8;return t}
-function urlTex(url,rep,rgb){try{url=wmTexSz(url)}catch(e){}const u=url.startsWith('data:')?dataURLBlob(url):url;
+function urlTex(url,rep,rgb){try{url=wmTexSz(url)}catch(e){}const u=url.startsWith('data:')?dataURLBlob(url):url;const ac=astcOf(url);
+ if(ac){const t=new BABYLON.Texture(ac,scene,false,false,BABYLON.Texture.TRILINEAR_SAMPLINGMODE,null,()=>{if(t._acf)return;t._acf=1;console.warn('[bab] using the original picture:',url);t.updateURL(url,null,undefined,'.'+url.split('?')[0].split('.').pop())},null,false,undefined,undefined,undefined,undefined,'.ktx');
+  t.wrapU=t.wrapV=rep?BABYLON.Texture.WRAP_ADDRESSMODE:BABYLON.Texture.CLAMP_ADDRESSMODE;t.anisotropicFilteringLevel=8;return t}
  const t=new BABYLON.Texture(u,scene,false,false,BABYLON.Texture.TRILINEAR_SAMPLINGMODE,null,()=>console.warn('[bab] texture failed',url.slice(0,60)),null,false,rgb?BABYLON.Constants.TEXTUREFORMAT_RGB:undefined,undefined,undefined,undefined,u.startsWith('blob:')?'.jpg':undefined);
  t.wrapU=t.wrapV=rep?BABYLON.Texture.WRAP_ADDRESSMODE:BABYLON.Texture.CLAMP_ADDRESSMODE;t.anisotropicFilteringLevel=8;return t}
 
@@ -6847,7 +6891,7 @@ function syncTerrainTextures(){
  if(MTH==='snow'&&!TS.G){const L=f=>urlTex('assets/bab/tex/'+f+'.webp',true,false);TS.G=L('snow_02_diff');TS.S=L('snow_field_aerial_diff');TS.N=L('snow_field_aerial_nor');TS.N.gammaSpace=false;TS.D=L('snow_03_diff');TS.R=TP.R;TS.As=L('asphalt_snow_diff');TS.Co=TP.Co}
  if(MTH!=='snow'&&MTH!=='desert'&&!TG.G){const L=f=>urlTex('assets/bab/tex/'+f+'.webp',true,false);TG.G=L('aerial_grass_rock_diff');TG.N=L('aerial_grass_rock_nor');TG.N.gammaSpace=false;TG.D=L('forrest_ground_01_diff');TG.S=TG.D;TG.R=TP.R;TG.As=TP.As;TG.Co=TP.Co}
  {const ph=true;const pl=PLG(terMat);if(!!pl.md.ph!==ph)pl.set({ph})}
- if(!TT.G&&typeof ART_GRASS!=='undefined'){TT.G=urlTex(ART_GRASS,1);TT.D=urlTex(ART_DIRT,1);TT.S=urlTex(ART_SAND,1);TT.R=urlTex(ART_ROCK,1);if(typeof ART_ASPH!=='undefined'){TT.As=urlTex(ART_ASPH,1);TT.Co=urlTex(ART_CONC,1)}}}
+ if(TP.As&&!TT.As){TT.As=TP.As;TT.Co=TP.Co}}// (roads and pads: the scanned pictures above; the old painted set is not loaded)
 function syncTerrain(){const m=BUF.gnd&&BUF.gnd.b?BFM.get(BUF.gnd.b):null;if(!m||!m.data)return;if(m.ver===terVer&&terMesh)return;terVer=m.ver;
  const d=m.data,n=d.length/8|0,P=new Float32Array(n*3),N=new Float32Array(n*3),I=new Uint32Array(n);
  for(let i=0;i<n;i++){P[i*3]=d[i*8];P[i*3+1]=d[i*8+1];P[i*3+2]=d[i*8+2];N[i*3]=d[i*8+3];N[i*3+1]=d[i*8+4];N[i*3+2]=d[i*8+5];I[i]=i}
@@ -7011,8 +7055,9 @@ function mul4(a,b){for(let c=0;c<4;c++)for(let r=0;r<4;r++)MO[c*4+r]=a[r]*b[c*4]
 const WCAL={rifle:{f:'carbine.glb',s:.1,flip:1,o:[.22,-.05,0]},snp:{f:'sniper.glb',s:.135,flip:1,o:[.5,-.02,0]},
  rocket:{f:'at_launcher.glb',s:.115,flip:1,o:[.25,-.335,0]},aa:{f:'aa_launcher.glb',s:.15,flip:0,o:[-.2,-.22,0]},eng:{f:'toolkit.glb',s:.058,flip:0,o:[0,.61,0]}};
 const WG={};
-async function glbMesh(file,cal){const url=packed(file);if(!url)throw new Error('missing '+file);
- const c=await BABYLON.SceneLoader.LoadAssetContainerAsync('',url,scene,null,'.glb');c.addAllToScene();
+async function glbMesh(file,cal){const raw=packed(file,1);if(!raw)throw new Error('missing '+file);
+ const load=async u8=>{const url=URL.createObjectURL(new Blob([u8]));try{return await BABYLON.SceneLoader.LoadAssetContainerAsync('',url,scene,null,'.glb')}finally{URL.revokeObjectURL(url)}};
+ let c=null;try{const z=await astcGlb(file,raw);if(z)c=await load(z)}catch(e){console.warn('[bab] '+file+': using the original pictures',e&&e.message)}if(!c)c=await load(raw);c.addAllToScene();
  const parts=c.meshes.filter(m=>m.getTotalVertices&&m.getTotalVertices()>0);for(const m of parts){m.computeWorldMatrix(true);m.setParent(null);m.bakeCurrentTransformIntoVertices()}
  let m=parts.length>1?BABYLON.Mesh.MergeMeshes(parts,true,true,undefined,false,true):parts[0];for(const r of c.meshes)if(r!==m&&!parts.includes(r))r.dispose();
  if(cal){const P=m.getVerticesData('position'),N=m.getVerticesData('normal');const s=cal.s,o=cal.o,f=cal.flip?-1:1;
@@ -7542,7 +7587,7 @@ window.WM_SCNREADY=()=>{try{return MTH==='desert'||!!SCN.tOk||!(WM_NAT&&WM_NAT.u
   for(const g of dirty)try{g&&g.m.thinInstanceBufferUpdated('matrix')}catch(_){}
   return CUT.size}}
 window.__WM&&(window.__WM.bab=()=>({state:ST.state,err:ST.err,fps:ST.fps,ready:READY,active:ACTIVE,groups:GRP.size,static:STM.size,soldiers:[...SPOOL.values()].reduce((a,p)=>a+p.filter(i=>i.m.isEnabled()).length,0),weapons:Object.keys(WG),scenery:Object.keys(SCN.m),meshes:scene?scene.meshes.length:0,materials:scene?scene.materials.length:0,draws:engine?engine._drawCalls&&engine._drawCalls.current:0}));
-window.WM_BABDBG={ev:s=>eval(s),get scene(){return scene},get engine(){return engine},WG,GRP,SCN,TT};
+window.WM_BABDBG={get mem(){return{astc:ASTC,...ACS,lazyB:LZB.size,lazyT:LZT.size,usedB:LZ.b,usedT:LZ.t}},ev:s=>eval(s),get scene(){return scene},get engine(){return engine},WG,GRP,SCN,TT};
 })();
 
 // ===== Lively world: concrete base pads with painted lines, asphalt roads with markings, desert shrubs, boulders, utility poles =====
