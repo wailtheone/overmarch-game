@@ -154,22 +154,9 @@ button{font:inherit;color:inherit}
 <script>
 {
 'use strict';
-// ---------- memory safety for phones with less memory ----------
-// iPhone Safari closes a page that uses more memory than the phone allows, reloads it once, and then shows
-// "A problem repeatedly occurred". The game notes whether it was still open on screen when the last session ended:
-// pages that close normally (leaving the app, switching tabs, reloading) mark themselves first, so an unmarked end means
-// the phone closed the game. Then this load, and later ones, use lighter graphics: half-size textures, no detail
-// normal maps, a lower render resolution, lighter anti-aliasing and shadows. Choosing a graphics quality in Settings clears it.
-window.WM_SAFE=(()=>{try{
- const prev=JSON.parse(localStorage.getItem('wm_boot')||'null');let safe=localStorage.getItem('wm_safe')==='1';
- if(/[?&]safe=1/.test(location.search))safe=true;if(/[?&]safe=0/.test(location.search)){safe=false;localStorage.removeItem('wm_safe')}
- if(prev&&prev.st==='run'&&Date.now()-prev.t<6*3600e3&&!safe){safe=true;localStorage.setItem('wm_safe','1');window.WM_SAFE_NEW=1}
- const mark=st=>{try{localStorage.setItem('wm_boot',JSON.stringify({st,t:Date.now()}))}catch(e){}};
- mark('run');addEventListener('pagehide',()=>mark('away'));addEventListener('beforeunload',()=>mark('away'));
- document.addEventListener('visibilitychange',()=>mark(document.hidden?'away':'run'));
- setInterval(()=>{if(!document.hidden)mark('run')},20000);
- return safe}catch(e){return false}})();
-window.WM_SAFE_OFF=()=>{try{localStorage.removeItem('wm_safe')}catch(e){}};
+// (the lighter-graphics fallback was removed at the player's request: the game always runs at full quality.
+// Memory is kept down instead by freeing model data the 3D engine no longer needs; see p_bab.js and p_nation.js.)
+window.WM_SAFE=false;try{localStorage.removeItem('wm_safe');localStorage.removeItem('wm_boot')}catch(e){}
 
 // ---------- constants ----------
 const T=32;let MW=120,MH=88,N=MW*MH,WW=MW*T,WH=MH*T;
@@ -5380,7 +5367,7 @@ window.__WM&&(window.__WM.is2D=()=>IS2D);
 
 // ===== Milestone 1: Quick Battle (Desert Frontier), HQ radar, base roads, track animation,
 //       camera reset, Settings & diagnostics, fallback reason/retry, WebGL context-loss recovery =====
-var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.23-M6u',QB_ON=false,WM_2D_REASON='';
+var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.23-M6v',QB_ON=false,WM_2D_REASON='';
 const QB_SEED=40812;   // fixed map seed: every Quick Battle uses the same Desert Frontier map
 (function(){
 // ---------- deterministic map for Quick Battle ----------
@@ -5453,7 +5440,7 @@ setInterval(addResetBtn,1000);
 // ---------- graphics presets ----------
 const PRESETS={low:{n:'Low',rs:.75,ultra:false,ao:false,grass:false},medium:{n:'Medium',rs:.875,ultra:false,ao:false,grass:true},high:{n:'High',rs:1,ultra:true,ao:false,grass:true},ultra:{n:'Ultra',rs:1,ultra:true,ao:true,grass:true}};
 let PRE=null;try{PRE=localStorage.getItem('wm_gfx')}catch(e){}
-function applyPreset(k,boot){const p=PRESETS[k];if(!p)return;PRE=k;if(!boot&&window.WM_SAFE){WM_SAFE_OFF();try{toast('Full graphics return the next time the game opens',1)}catch(e){}}try{localStorage.setItem('wm_gfx',k)}catch(e){}RSCL=p.rs;if(typeof ULTRA!=='undefined'){ULTRA.on=p.ultra&&GL2;ULTRA.ao=p.ao;ULTRA.grass=p.grass}try{resize()}catch(e){}}
+function applyPreset(k,boot){const p=PRESETS[k];if(!p)return;PRE=k;try{localStorage.setItem('wm_gfx',k)}catch(e){}RSCL=p.rs;if(typeof ULTRA!=='undefined'){ULTRA.on=p.ultra&&GL2;ULTRA.ao=p.ao;ULTRA.grass=p.grass}try{resize()}catch(e){}}
 // automatic quality = what the game chose for this device; a quality the player picked is remembered between visits
 const AUTO0={};try{AUTO0.rs=RSCL;if(typeof ULTRA!=='undefined'){AUTO0.u=ULTRA.on;AUTO0.ao=ULTRA.ao;AUTO0.g=ULTRA.grass}}catch(e){}
 function applyAuto(){PRE=null;try{localStorage.removeItem('wm_gfx')}catch(e){}try{if(AUTO0.rs!==undefined)RSCL=AUTO0.rs;if(typeof ULTRA!=='undefined'&&AUTO0.u!==undefined){ULTRA.on=AUTO0.u;ULTRA.ao=AUTO0.ao;ULTRA.grass=AUTO0.g}resize()}catch(e){}}
@@ -5528,8 +5515,6 @@ cv.addEventListener('webglcontextrestored',()=>{try{glRestore();if(running&&!was
  catch(err){console.error('restore',err);toast('Graphics could not be restored. Reload to continue in 3D.',1)}},false);
 window.addEventListener('orientationchange',()=>setTimeout(()=>{try{resize()}catch(e){}},250));
 })();
-// tell the player once why the graphics are lighter (see p_safe.js)
-try{if(window.WM_SAFE_NEW)setTimeout(()=>{try{toast('This phone ran low on memory, so lighter graphics are on. You can change it in Settings.',1)}catch(e){}},3500)}catch(e){}
 
 // ===== Art of War 3–style touch HUD: minimap top-left, strength bar top-centre, resources top-right,
 //       action column on the right edge, named unit cards along the bottom, floating unit name tags =====
@@ -6954,14 +6939,22 @@ function cutCloth(src){const o=[];for(let i=0;i<src.length;i+=30){let all=true;f
 function geo(id,src){let g=GEO[id];if(g)return g;if(id==='b|cy')src=cutCloth(src);const w=DBG.includes('noweld')?{I:Uint32Array.from({length:src.length/10|0},(_,i)=>i),out:Array.from({length:src.length/10|0},(_,i)=>i*10),u:src.length/10|0}:weld(src,10,8),n=w.u,P=new Float32Array(n*3),N=new Float32Array(n*3),UV=new Float32Array(n*2);
  for(let i=0;i<n;i++){const o=w.out[i];P[i*3]=src[o];P[i*3+1]=src[o+1];P[i*3+2]=src[o+2];N[i*3]=src[o+3];N[i*3+1]=src[o+4];N[i*3+2]=src[o+5];UV[i*2]=src[o+6];UV[i*2+1]=src[o+7]}
  const m=new BABYLON.Mesh('g_'+id,scene);const vd=new BABYLON.VertexData();vd.positions=P;vd.normals=N;vd.uvs=UV;vd.indices=n>65535?w.I:new Uint16Array(w.I);vd.applyToMesh(m,false);m.setEnabled(false);m.isPickable=false;
- if(n>65535)console.warn('[bab] model has more than 65535 corners after welding:',id,n);return GEO[id]=m}
+ if(n>65535)console.warn('[bab] model has more than 65535 corners after welding:',id,n);try{SRCB.set(src,performance.now())}catch(e){}return GEO[id]=m}
+// memory: once the 3D engine has built a model, the decoded copy it was built from is not needed again (the GPU holds the mesh).
+// A few seconds later it is swapped for an empty stand-in, so the browser can free it (tens of MB on a full battle).
+// The landing craft is kept: the films read its ramp. Nothing visible changes.
+const SRCB=new Map(),SRC0=new Float32Array(0);let srcSweepT=0;
+function srcSweep(){const now=performance.now();if(now-srcSweepT<5000||!SRCB.size)return;srcSweepT=now;const D=TEXR_SH&&TEXR_SH.data;if(!D)return;
+ const old=s=>{const t=SRCB.get(s);return t!==undefined&&now-t>12000};
+ for(const k in D.M){const m=D.M[k];if(!m)continue;for(const p of ['base','head'])if(m[p]&&m[p]!==SRC0&&old(m[p])){SRCB.delete(m[p]);m[p]=SRC0}}
+ for(const k in D.UM){if(k==='lcraft')continue;const u=D.UM[k];if(!u)continue;for(const L of [u.hi,u.lo])if(L)for(const p in L)if(L[p]&&L[p]!==SRC0&&old(L[p])){SRCB.delete(L[p]);L[p]=SRC0}}}
 // a mesh with its own copy of the geometry and the source's material (see group() for why instanced meshes must not share geometry)
 function ownGeo(base,name){const m=new BABYLON.Mesh(name,scene);base.geometry.copy(name+'_g').applyToMesh(m);m.material=base.material;
  if(base.subMeshes&&base.subMeshes.length>1){m.subMeshes=[];for(const s of base.subMeshes)new BABYLON.SubMesh(s.materialIndex,s.verticesStart,s.verticesCount,s.indexStart,s.indexCount,m)}return m}
 // a group = one geometry + one material, drawn N times with N matrices
 // each group gets its own copy of the geometry: Babylon caches vertex-array state per geometry and shader, so two
 // instanced meshes sharing one geometry would draw with each other's instance matrices
-function group(gid,base,mat){let g=GRP.get(gid);if(!g){const m=new BABYLON.Mesh('i_'+gid,scene);base.geometry.copy('gc_'+gid).applyToMesh(m);m.material=mat;m.setEnabled(true);m.isPickable=false;m.alwaysSelectAsActiveMesh=true;m.receiveShadows=true;m.doNotSyncBoundingInfo=true;
+function group(gid,base,mat){let g=GRP.get(gid);if(!g){const m=new BABYLON.Mesh('i_'+gid,scene);base.geometry.copy('gc_'+gid).applyToMesh(m);try{m.geometry.clearCachedData()}catch(e){}m.material=mat;m.setEnabled(true);m.isPickable=false;m.alwaysSelectAsActiveMesh=true;m.receiveShadows=true;m.doNotSyncBoundingInfo=true;
   m.setBoundingInfo(new BABYLON.BoundingInfo(V3(-80,-5,-80),V3(400,40,400)));csm.addShadowCaster(m,false);g={m,cap:0,arr:null,n:0,odo:/^[ubh]\|/.test(gid),oarr:null};GRP.set(gid,g)}
  return g}
 function put(g,M,o){if(g.n===0)frameGroups.push(g);if(g.n>=g.cap){const cap=Math.max(8,g.cap*2),a=new Float32Array(cap*16);if(g.arr)a.set(g.arr);g.arr=a;g.cap=cap;g.m.thinInstanceSetBuffer('matrix',g.arr,16,false);
@@ -6972,7 +6965,7 @@ function trs(x,y,z,yaw){const c=Math.cos(yaw||0),s=Math.sin(yaw||0);TM.set([c,0,
 const CM=new Float32Array(16),DM=[0,0,0],BDM=[0,0,0];
 function bMat(k,mr,team){const m=texMat(k,mr,team,.06);if(!DBG.includes('nodmg')){const p=PLG(m);if(!p.md.dmg)p.set({dmg:1})}return m}
 function bDmg(b){const f=b.max?1-b.hp/b.max:0;BDM[0]=f>.1?Math.min(1,(f-.1)/.85):0;BDM[1]=(b.id||0)*.37%7;return BDM}
-function models(t){const D=TEXR_SH.data;if(!D)return;const M=D.M,UM=D.UM;
+function models(t){const D=TEXR_SH.data;if(!D)return;const M=D.M,UM=D.UM;try{srcSweep()}catch(e){}
  for(const b of blds){const k=D.keyOf(b);if(!M[k]||!M[k].base||!visTo(0,b))continue;if(b.born!==undefined&&t-b.born<1.4)continue;
   put(group('b|'+k+'|'+b.team,geo('b|'+k,M[k].base),bMat(k,M[k].mr,b.team)),trs(b.tx,0,b.ty,0),bDmg(b))}
  for(const h of TEXR_SH.wg.heads(t)){const m=M[h.key];if(!m||!m.head)continue;put(group('h|'+h.key+'|'+h.team,geo('h|'+h.key,m.head),bMat(h.key,m.mr,h.team)),trs(h.off[0],h.off[1],h.off[2],h.off[3]),h.dm)}
@@ -8106,11 +8099,13 @@ let NL=0;const DEC=new Set();
 function natApply(){const P=window.GLB_NAT;if(!P||typeof TEXR_SH==='undefined'||!TEXR_SH.addPack)return;const camp=typeof CAMP!=='undefined'&&CAMP;
  const suf=NAT.map(n=>NATS[n]?NATS[n].suf:'').filter(Boolean);const want=k=>!DEC.has(k)&&(suf.some(x=>k.endsWith(x))||(camp&&!/_(fed|con)$/.test(k)));
  const tx={},ux={};for(const k in P.tex)if(want(k)){tx[k]=P.tex[k];DEC.add(k)}for(const k in P.units)if(want(k)){ux[k]=P.units[k];DEC.add(k)}
- try{if(Object.keys(tx).length||Object.keys(ux).length)TEXR_SH.addPack(tx,ux)}catch(e){console.error('[nation] models',e)}}
+ try{if(Object.keys(tx).length||Object.keys(ux).length)TEXR_SH.addPack(tx,ux)}catch(e){console.error('[nation] models',e)}
+ // decoded now: let the browser free their packed text (the landing craft's stays, the films read its hinge from it)
+ for(const k in tx)delete P.tex[k];for(const k in ux)if(k!=='lcraft')delete P.units[k]}
 function natLoad(){if(NL===2)return natApply();if(NL||typeof TEXR_SH==='undefined'||!TEXR_SH.addPack)return;NL=1;const v='?v='+(typeof WM_BUILD!=='undefined'?encodeURIComponent(WM_BUILD):'1');
  // two files (each under the host's size limit): the main pack, then the newer models, merged into one
  const add=(src,ok,no)=>{const s=document.createElement('script');s.src=src+v;s.onload=ok;s.onerror=no;document.head.appendChild(s)};
- const done=()=>{try{const B=window.GLB_NAT2;if(B&&window.GLB_NAT){Object.assign(GLB_NAT.tex,B.tex||{});Object.assign(GLB_NAT.units,B.units||{})}}catch(e){}NL=2;natApply()};
+ const done=()=>{try{const B=window.GLB_NAT2;if(B&&window.GLB_NAT){Object.assign(GLB_NAT.tex,B.tex||{});Object.assign(GLB_NAT.units,B.units||{});window.GLB_NAT2=undefined}}catch(e){}NL=2;natApply()};
  add('assets/data/glbnat.js',()=>add('assets/data/glbnat2.js',done,done),()=>{NL=0})}
 window.WM_NATLOAD=natLoad;window.WM_NATREADY=()=>NL===2;
 {const _s=start;start=function(){assign();if(NAT.some(n=>n!=='van')||(typeof CAMP!=='undefined'&&CAMP))natLoad();return _s.apply(this,arguments)}}
