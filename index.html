@@ -5369,7 +5369,7 @@ window.__WM&&(window.__WM.is2D=()=>IS2D);
 
 // ===== Milestone 1: Quick Battle (Desert Frontier), HQ radar, base roads, track animation,
 //       camera reset, Settings & diagnostics, fallback reason/retry, WebGL context-loss recovery =====
-var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.23-M6w',QB_ON=false,WM_2D_REASON='';
+var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.23-M6x',QB_ON=false,WM_2D_REASON='';
 const QB_SEED=40812;   // fixed map seed: every Quick Battle uses the same Desert Frontier map
 (function(){
 // ---------- deterministic map for Quick Battle ----------
@@ -5499,9 +5499,20 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
 // ---------- fallback reason ----------
 {const _e2=enable2D;enable2D=function(){WM_2D_REASON=WM_FORCE2D?'Compatibility mode is switched on (Settings, or ?2d=1 in the address).':'This browser or device could not start 3D graphics (WebGL).';
  // iPhone/iPad refuse a new 3D context while closed pages still hold theirs: wait a moment and try again (twice) before settling for 2D
- if(!WM_FORCE2D)try{const n=+(sessionStorage.getItem('wm_r3d')||0);if(n<2){sessionStorage.setItem('wm_r3d',String(n+1));WM_2D_REASON='3D graphics did not start yet — retrying automatically…';setTimeout(()=>location.reload(),n?3000:1500)}}catch(e){}
+ if(!WM_FORCE2D)try{const n=+(sessionStorage.getItem('wm_r3d')||0);if(n<5){sessionStorage.setItem('wm_r3d',String(n+1));WM_2D_REASON='3D graphics did not start yet — retrying automatically…';setTimeout(()=>location.reload(),[1500,3000,5000,8000,12000][n])}else WM_2D_REASON='The phone is not giving the game its 3D graphics right now. Close the game and all its Safari tabs completely, wait a few seconds, then open it again.'}catch(e){}
  return _e2()}}
 {const _ig=initGL;initGL=function(){const r=_ig();if(r)try{sessionStorage.removeItem('wm_r3d')}catch(e){}return r}}
+// The phone took the 3D view away (low memory): a fresh page is the only reliable way back. A mission or a Quick Battle starts again
+// by itself, without its film. After two losses close together it stops at the menu instead of looping.
+let RCV=0;window.WM_RECOVER=()=>{if(RCV||WM_CLOSING)return;RCV=1;let o={};try{o=JSON.parse(sessionStorage.getItem('wm_rcv')||'{}')||{}}catch(e){}
+ const n=Date.now()-(o.t||0)<180000?(o.n||0)+1:1,inB=!!running;try{sessionStorage.setItem('wm_rcv',JSON.stringify({t:Date.now(),n,go:1,camp:inB&&typeof CAMP!=='undefined'&&CAMP?CAMP.id:0,qb:inB&&QB_ON?1:0}))}catch(e){}
+ const d=document.createElement('div');d.id='wmrcv';d.style.cssText='position:fixed;inset:0;z-index:2147483600;background:#0b0d10;color:#e9e4d8;display:grid;place-items:center;text-align:center;padding:24px;font:600 18px/1.5 Inter,system-ui,sans-serif';
+ d.textContent=inB&&n<=2?'The phone ran low on memory. Restarting the battle\u2026':'The phone ran low on memory. Restarting the game\u2026';document.body.appendChild(d);
+ const go=()=>{if(document.hidden){document.addEventListener('visibilitychange',go,{once:true});return}setTimeout(()=>location.reload(),1500)};go()};
+let WM_CLOSING=false;addEventListener('pagehide',()=>{WM_CLOSING=true},true);addEventListener('pageshow',()=>{WM_CLOSING=false});
+addEventListener('load',()=>{let o=null;try{o=JSON.parse(sessionStorage.getItem('wm_rcv')||'null')}catch(e){}if(!o||!o.go||IS2D)return;o.go=0;try{sessionStorage.setItem('wm_rcv',JSON.stringify(o))}catch(e){}
+ if(Date.now()-o.t>120000)return;if(o.n>2||!(o.camp||o.qb)){setTimeout(()=>toast(o.n>2?'The phone keeps running low on memory. Close other apps and Safari tabs, then try again.':'The game restarted because the phone ran low on memory.',1),1200);return}
+ setTimeout(()=>{if(running)return;window.WM_NOCINE=1;try{o.camp?window.WM_CAMPGO(o.camp):window.__WM.quickBattle()}catch(e){console.error('resume',e)}setTimeout(()=>{window.WM_NOCINE=0},4000)},1200)});
 // give the 3D graphics memory back as soon as the page closes, so reopening the game finds a free context
 addEventListener('pagehide',()=>{try{const x=!IS2D&&gl&&gl.getExtension&&gl.getExtension('WEBGL_lose_context');if(x)x.loseContext()}catch(e){}});
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
@@ -5834,7 +5845,12 @@ function decUV(m){const bin=Uint8Array.from(atob(m.b),c=>c.charCodeAt(0));const 
 function decCol(m){const bin=Uint8Array.from(atob(m.b),c=>c.charCodeAt(0));const n=m.n;const qp=new Int16Array(bin.buffer,0,n*3);let o=n*6;
  const qn=new Int8Array(bin.buffer,o,n*3);o+=n*3;const qc=new Uint8Array(bin.buffer,o,n*3);o+=n*3;const ib=bin.slice(o);const ind=m.i32?new Uint32Array(ib.buffer):new Uint16Array(ib.buffer,0,m.i);
  const out=new Float32Array(m.i*10);for(let k=0;k<m.i;k++){const v=ind[k],d=k*10;for(let c=0;c<3;c++){out[d+c]=m.lo[c]+(qp[v*3+c]+32768)/65535*m.sc[c];out[d+3+c]=qn[v*3+c]/127;out[d+6+c]=qc[v*3+c]/255}}return out}
-const M={};for(const k in GLB_TEX){const r=GLB_TEX[k];M[k]={mr:r.mr,mount:r.mount};if(r.base)M[k].base=decUV(r.base);if(r.head)M[k].head=decUV(r.head);if(r.low)M[k].low=decCol(r.low)}
+// A model stays packed until something really asks for it (a battle uses a small part of all nations' models). Unpacking every
+// model at the start took hundreds of MB and made iPhones drop the 3D view when a mission began.
+function lz(o,p,dec,raw){let v,r=raw;const get=()=>{if(v===undefined){v=dec(r);r=null}return v};get.peek=()=>v;
+ Object.defineProperty(o,p,{configurable:true,enumerable:true,get,set(x){v=x;r=null}})}
+window.WM_PEEK=(o,p)=>{const d=Object.getOwnPropertyDescriptor(o,p);return d?d.get?d.get.peek():d.value:undefined};// what is there now, without unpacking
+const M={};for(const k in GLB_TEX){const r=GLB_TEX[k];M[k]={mr:r.mr,mount:r.mount};if(r.base)lz(M[k],'base',decUV,r.base);if(r.head)lz(M[k],'head',decUV,r.head);if(r.low)M[k].low=decCol(r.low)}
 // HQ roof height under the dish (back-right corner of the HQ footprint)
 // the HQ dish sits on the roof: find a flat roof cell near the back-right corner of the HQ model (12x12 height grid over the 3x3 footprint)
 let DISHY=1.02,DISHX=2.55,DISHZ=.5;if(M.cy&&M.cy.base){const G=12,hm=new Float32Array(G*G),b=M.cy.base;for(let i=0;i<b.length;i+=10){const gx=Math.floor(b[i]/3*G),gz=Math.floor(b[i+2]/3*G);if(gx<0||gz<0||gx>=G||gz>=G)continue;const k=gz*G+gx;if(b[i+1]>hm[k])hm[k]=b[i+1]}
@@ -5887,11 +5903,12 @@ function headBuf(k){if(!G.head[k]&&M[k].head)G.head[k]={b:buf(M[k].head),n:M[k].
 // ---------- static batch: swap textured buildings in for their vertex-coloured copies ----------
 const keyOf=b=>{if(b.skin&&M[b.skin])return b.skin;const k=bm(b.type),x=typeof natSuf==='function'?natSuf(b.team):'';return x&&M[k+x]?k+x:k};
 let lastBst=null;
-{const _sb=staticBlds;staticBlds=function(t){_sb(t);if(!TEXR_ON||!BUF.bst||BUF.bst===lastBst)return;if(!G)initG();
+(window.WM_CLASSICON=window.WM_CLASSICON||[]).push(()=>{lastBst=null});
+{const _sb=staticBlds;staticBlds=function(t){_sb(t);if(!TEXR_ON||!BUF.bst||BUF.bst===lastBst)return;if(!G)initG();const B3=!!window.WM_BAB3D;
  const drop=new Set(),keep=new Set(),add=[];
- for(const b of blds){const k=keyOf(b);if(!M[k]||!M[k].base||!visTo(0,b))continue;if(b.born!==undefined&&t-b.born<1.4)continue;
+ for(const b of blds){const k=keyOf(b);if(!M[k]||!('base' in M[k])||!visTo(0,b))continue;if(b.born!==undefined&&t-b.born<1.4)continue;
   const e=BSC.get(bstKey(b));if(e)drop.add(e);const ik=k+'|'+b.team+'|'+b.tx+','+b.ty;keep.add(ik);let I=G.inst.get(ik);
-  if(!I){const src=M[k].base,a=new Float32Array(src);for(let i=0;i<a.length;i+=10){a[i]+=b.tx;a[i+2]+=b.ty}I={b:buf(a),n:a.length/10,isTex:true,key:k,team:b.team,tri:0};G.inst.set(ik,I)}
+  if(!I){if(B3){add.push({b:null,n:0,isTex:true,key:k,team:b.team,tri:0});continue}const src=M[k].base,a=new Float32Array(src);for(let i=0;i<a.length;i+=10){a[i]+=b.tx;a[i+2]+=b.ty}I={b:buf(a),n:a.length/10,isTex:true,key:k,team:b.team,tri:0};G.inst.set(ik,I)}
   add.push(I)}
  for(const [ik,I] of G.inst)if(!keep.has(ik)){gl.deleteBuffer(I.b);G.inst.delete(ik)}
  const list=BUF.bst.multi.filter(e=>!drop.has(e));let n=0;for(const e of list)n+=e.n;for(const I of add){list.push(I);n+=I.n}
@@ -5918,17 +5935,17 @@ function drawTextured(list,t){const P=G.prog;useP(P);gl.uniform4f(P.u.uOff,0,0,0
 const UM={};const UTY={mbt:'mbt',light:'light',aav:'aav',art:'art',harv:'harv',mcv:'mcv',heli:'heli',rdrone:'drone',adrone:'drone',jet:'jet',ftr:'ftr',pt:'pt',dd:'dd',bb:'bb',cv:'cv',sub:'sub',cr:'cr',ffg:'ffg'};
 const UTUR={mbt:'mbtT',light:'lightT',aav:'aavT'};
 if(typeof GLB_UNITS!=='undefined')for(const k in GLB_UNITS){const r=GLB_UNITS[k],o={mr:r.mr,mount:r.mount||0,rotP:r.rotP,rotT:r.rotT,hi:{},lo:{},icon:{}};
- for(const p in r.hi)o.hi[p]=decUV(r.hi[p]);for(const p in r.lo)o.lo[p]=decUV(r.lo[p]);for(const p in r.icon)o.icon[p]=decCol(r.icon[p]);UM[k]=o;
+ for(const p in r.hi)lz(o.hi,p,decUV,r.hi[p]);for(const p in r.lo)lz(o.lo,p,decUV,r.lo[p]);for(const p in r.icon)lz(o.icon,p,decCol,r.icon[p]);UM[k]=o;
  const ik='u_'+k;IMG[ik]={b:new Image(),mr:r.mr?new Image():null};if(!WM_WANT_BAB)imgsLeft++;IMG[ik].b.onload=IMG[ik].b.onerror=()=>{imgsLeft=Math.max(0,imgsLeft-1)};wmLazySrc(IMG[ik].b,'assets/tex/'+ik+'_b'+TS+'.jpg');wmLazySrc(IMG[ik].mr,'assets/tex/'+ik+'_mr.jpg')}
 // the encoded model data is decoded now: let the browser free the ~25 MB of text it came in
 try{window.GLB_TEX=undefined;window.GLB_UNITS=undefined}catch(e){}
-window.WM_GLBB=new Set(Object.keys(M).filter(k=>M[k].base));
+window.WM_GLBB=new Set(Object.keys(M).filter(k=>'base' in M[k]));
 const UON=Object.keys(UM).length>0;
 // keys whose vertex-coloured meshes the textured units replace (all four team colours)
 const UKEYS=[];if(UON){for(const ty in UTY)if(UM[UTY[ty]])for(const t of [0,1,2,3])UKEYS.push(ty+t);
  for(const t of [0,1,2,3])for(const x of ['mbtT','lightT','aavT','aavB','aavR','artL','ddT','bbT',...(UM.cr?['crT']:[]),...(UM.ffg?['ffgT']:[])])UKEYS.push(x+t);UKEYS.push('rotor','trotor','prop')}
 const ORIG={},ICONM={};
-for(const ty in UTY){const m=UM[UTY[ty]];if(!m)continue;ICONM[ty+'0']=m.icon.hull;if(UTUR[ty]&&m.icon.tur)ICONM[UTUR[ty]+'0']=m.icon.tur}
+for(const ty in UTY){const m=UM[UTY[ty]];if(!m)continue;const ic=(n,p)=>Object.defineProperty(ICONM,n,{configurable:true,enumerable:true,get:()=>m.icon[p]});ic(ty+'0','hull');if(UTUR[ty]&&'tur' in m.icon)ic(UTUR[ty]+'0','tur')}
 function applyU(tbl,save){for(const k of UKEYS){if(save&&!(k in ORIG))ORIG[k]=tbl[k];tbl[k]=EMPTY}}
 {const _bk=buildKitModels;buildKitModels=function(){_bk();try{if(UON&&TEXR_ON)applyU(MOD,true)}catch(e){console.error('texu',e)}}}
 {const _bl=buildLOD;buildLOD=function(){_bl();try{if(UON&&TEXR_ON)applyU(MODL,false)}catch(e){console.error('texu lod',e)}}}
@@ -5982,9 +5999,9 @@ cv.addEventListener('webglcontextrestored',()=>{G=null;lastBst=null},false);
 // model data for the Babylon.js renderer (p_bab.js)
 TEXR_SH.data={M,UM,TS,DISHY,TCU,TC,UTY,keyOf};
 // nation / mission models arrive later in their own file (assets/data/glbnat.js) and are decoded only when a game needs them
-TEXR_SH.addPack=function(TX,UX){for(const k in TX||{}){const r=TX[k];M[k]={mr:r.mr,mount:r.mount};if(r.base)M[k].base=decUV(r.base);if(r.head)M[k].head=decUV(r.head);if(r.low)M[k].low=decCol(r.low);
+TEXR_SH.addPack=function(TX,UX){for(const k in TX||{}){const r=TX[k];M[k]={mr:r.mr,mount:r.mount};if(r.base)lz(M[k],'base',decUV,r.base);if(r.head)lz(M[k],'head',decUV,r.head);if(r.low)M[k].low=decCol(r.low);
   IMG[k]={b:new Image(),mr:r.mr?new Image():null};wmLazySrc(IMG[k].b,'assets/tex/'+k+'_b'+TS+'.jpg');wmLazySrc(IMG[k].mr,'assets/tex/'+k+'_mr.jpg')}
- for(const k in UX||{}){const r=UX[k],o={mr:r.mr,mount:r.mount||0,rotP:r.rotP,rotT:r.rotT,hi:{},lo:{},icon:{}};for(const q in r.hi)o.hi[q]=decUV(r.hi[q]);for(const q in r.lo)o.lo[q]=decUV(r.lo[q]);for(const q in r.icon)o.icon[q]=decCol(r.icon[q]);UM[k]=o;
+ for(const k in UX||{}){const r=UX[k],o={mr:r.mr,mount:r.mount||0,rotP:r.rotP,rotT:r.rotT,hi:{},lo:{},icon:{}};for(const q in r.hi)lz(o.hi,q,decUV,r.hi[q]);for(const q in r.lo)lz(o.lo,q,decUV,r.lo[q]);for(const q in r.icon)lz(o.icon,q,decCol,r.icon[q]);UM[k]=o;
   const ik='u_'+k;IMG[ik]={b:new Image(),mr:r.mr?new Image():null};wmLazySrc(IMG[ik].b,'assets/tex/'+ik+'_b'+TS+'.jpg');wmLazySrc(IMG[ik].mr,'assets/tex/'+ik+'_mr.jpg')}}
 TEXR_SH.wg={units:t=>(UON&&G)?unitDraws(t):[],tex:k=>G?texFor(k):null,teamC:t=>TCU(t),TC,
  heads:t=>{const L=[];if(!G)return L;for(const b of blds){const k=keyOf(b);if(!M[k]||b.hp<=0||!visTo(0,b)||!inViewP(b.x,b.y,160))continue;if(b.born!==undefined&&t-b.born<1.4)continue;
@@ -6585,6 +6602,17 @@ const EXTRA=Promise.allSettled([script(AS('goegap_1k.js')),script(AS('wpn.js')),
 const ACN=new Set('air_b air_con_b air_fed_b air_mr air_n bar_b bar_con_b bar_fed_b bar_mr bar_n cannon_b cannon_con_b cannon_mr cannon_n cy_b cy_con_b cy_fed_b cy_mr cy_n dep_b dep_mr dep_n drone_b drone_mr drone_n fac_b fac_con_b fac_fed_b fac_mr fac_n flak_b flak_con_b flak_mr flak_n g_Barrel_01_0 g_Barrel_01_1 g_Barrel_01_2 g_Barrel_02_0 g_Barrel_02_1 g_Barrel_02_2 g_aa_launcher_0 g_aa_launcher_1 g_aa_launcher_2 g_ammo_box_0 g_ammo_box_1 g_ammo_box_2 g_at_launcher_0 g_at_launcher_1 g_at_launcher_2 g_brg_0_0 g_brg_0_1 g_brg_0_2 g_carbine_0 g_carbine_1 g_carbine_2 g_date_palm_0 g_date_palm_1 g_date_palm_2 g_didelta_spinosa_0 g_didelta_spinosa_1 g_didelta_spinosa_2 g_dry_branches_medium_01_0 g_dry_branches_medium_01_1 g_dry_branches_medium_01_2 g_gtr_0_0 g_namaqualand_boulder_02_0 g_namaqualand_boulder_02_1 g_namaqualand_boulder_02_2 g_namaqualand_boulder_04_0 g_namaqualand_boulder_04_1 g_namaqualand_boulder_04_2 g_namaqualand_boulder_05_0 g_namaqualand_boulder_05_1 g_namaqualand_boulder_05_2 g_oil_pump_0 g_oil_pump_1 g_oil_pump_2 g_old_military_crate_0 g_old_military_crate_1 g_old_military_crate_2 g_propane_tank_0 g_propane_tank_1 g_propane_tank_2 g_sand_rocks_small_01_0 g_sand_rocks_small_01_1 g_sand_rocks_small_01_2 g_searsia_lucida_0 g_searsia_lucida_1 g_searsia_lucida_2 g_sfir_B_0 g_shrub_01_0 g_shrub_01_1 g_shrub_01_2 g_shrub_02_0 g_shrub_02_1 g_shrub_02_2 g_shrub_04_0 g_shrub_04_1 g_shrub_04_2 g_sniper_0 g_sniper_1 g_sniper_2 g_toolkit_0 g_toolkit_1 g_toolkit_2 g_wallseg_0 g_wallseg_1 g_wallseg_2 hpad_b hpad_con_b hpad_fed_b hpad_mr hpad_n jam_b mersw_b navy_b navy_con_b navy_fed_b navy_mr navy_n pat_b pat_con_b pat_mr pat_n pow_b pow_con_b pow_fed_b pow_mr pow_n qbDish_b qbDish_mr qbDish_n rad_b rad_con_b rad_fed_b rad_mr rad_n radar_site_b ref_b ref_con_b ref_fed_b ref_mr ref_n s_sol_aa_b s_sol_aa_mr s_sol_at_b s_sol_at_mr s_sol_eng2_b s_sol_eng2_mr s_sol_marine_b s_sol_marine_mr s_sol_med_b s_sol_med_mr s_sol_snp2_b s_sol_snp2_mr sam_b sam_con_b sam_fed_b sam_mr sam_n sw_b sw_con_b sw_fed_b t_aerial_asphalt_01_diff t_aerial_grass_rock_diff t_aerial_grass_rock_nor t_aerial_ground_rock_diff t_aerial_sand_diff t_aerial_sand_nor t_asphalt_snow_diff t_coast_sand_01_diff t_concrete_floor_02_diff t_forrest_ground_01_diff t_snow_02_diff t_snow_03_diff t_snow_field_aerial_diff t_snow_field_aerial_nor tur_b tur_con_b tur_fed_b tur_mr tur_n u_aav_b u_aav_con_b u_aav_fed_b u_aav_mr u_art_b u_art_con_b u_art_fed_b u_art_mr u_bb_b u_bb_mr u_bb_n u_cr_b u_cr_mr u_cr_n u_cv_b u_cv_mr u_cv_n u_dd_b u_dd_con_b u_dd_fed_b u_dd_mr u_dd_n u_drone_b u_drone_mr u_ffg_b u_ffg_mr u_ffg_n u_ftr_b u_ftr_mr u_harv_b u_harv_con_b u_harv_fed_b u_harv_mr u_heli_b u_heli_con_b u_heli_fed_b u_heli_mr u_jet_b u_jet_mr u_lcraft_b u_light_b u_light_con_b u_light_fed_b u_light_mr u_mbt_b u_mbt_con_b u_mbt_fed_b u_mbt_mr u_mcv_b u_mcv_con_b u_mcv_fed_b u_mcv_mr u_pt_b u_pt_con_b u_pt_fed_b u_pt_mr u_pt_n u_sub_b u_sub_con_b u_sub_fed_b u_sub_mr u_sub_n u_tanker_b'.split(' ')),ACV=1;let ASTC=false;const ACS={ok:0,bad:0};
 function astcOf(u){if(!ASTC||typeof u!=='string')return null;const m=/^assets\/(?:tex\/(.+?)_(b|mr|n)(?:1024|2048)?|bab\/tex\/(.+?))\.(?:jpg|webp)(?:\?|$)/.exec(u);if(!m)return null;
  const k=m[3]?'t_'+m[3]:m[1]+'_'+m[2];return ACN.has(k)?'assets/astc/'+k+'.ktx?v='+ACV:null}
+// Slow connections: the full textures are 1-2 MB each, and a model is not drawn until its textures are there. So a small starter pack with
+// a light copy of every texture is read at the menu. Everything appears at once, then each picture sharpens when its full file arrives.
+let ACLO=null,acRun=0;const ACQ=[];
+async function astcStarter(){if(!ASTC)return;try{const r=await fetch('assets/astc/starter.bin?v='+ACV);if(!r.ok)throw new Error(r.status);const b=await r.arrayBuffer(),n=new DataView(b).getUint32(0,true);
+ ACLO={b,o:4+n,i:JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)))}}catch(e){console.warn('[bab] starter textures',e)}}
+function acPump(){while(acRun<6&&ACQ.length){const q=ACQ.shift(),orig=q.n>1;acRun++;let done=false,tm=0,hi=null;const end=()=>{if(done)return false;done=true;clearTimeout(tm);acRun--;setTimeout(acPump,0);return true};
+  const again=()=>{if(!end())return;ACS.bad++;setTimeout(()=>{try{hi.dispose()}catch(e){}},0);if(++q.n<=2)setTimeout(()=>{ACQ.push(q);acPump()},3000)};
+  tm=setTimeout(again,120000);
+  if(!q.t._texture){end();continue}// (thrown away meanwhile)
+  hi=new BABYLON.Texture(orig?q.url:q.ac,scene,false,false,BABYLON.Texture.TRILINEAR_SAMPLINGMODE,()=>setTimeout(()=>{if(!end())return;const lo=q.t._texture,up=hi._texture;if(!lo||!up){hi.dispose();return}
+    up._gammaSpace=lo._gammaSpace;q.t._texture=up;hi._texture=lo;hi.dispose();ACS.full=(ACS.full||0)+1},0),again,null,false,undefined,undefined,undefined,undefined,orig?undefined:'.ktx')}}
 function astcInit(){if(/[?&]astc=0/.test(location.search)||typeof DecompressionStream==='undefined'||!engine.getCaps().astc)return;ASTC=true;
  const loadData=(data,tex,cb)=>{const src=new Uint8Array(data.buffer||data,data.byteOffset||0,data.byteLength);
   const bad=e=>{ACS.bad++;console.warn('[bab] compressed texture',e);cb(0,0,false,false,()=>{},true)};
@@ -6610,20 +6638,21 @@ async function astcGlb(file,u8){if(!ASTC)return null;const d=new DataView(u8.buf
 let ACTIVE=false,engine=null,scene=null,camB=null,sun=null,csm=null,bcv=null,READY=false,FAILED=false;const PLS=[];
 const V3=(x,y,z)=>new BABYLON.Vector3(x,y,z);
 const lin=c=>[Math.pow(c[0],2.2),Math.pow(c[1],2.2),Math.pow(c[2],2.2)];
-function fail(e){FAILED=true;DIET=false;READY=false;ACTIVE=false;try{if(typeof DRS!=='undefined')DRS=null}catch(err){}ST.state='failed';ST.err=(e&&e.message)||String(e);console.error('[bab] falling back to the classic renderer:',e);
+Object.defineProperty(window,'WM_BAB3D',{get:()=>!FAILED&&(ACTIVE||READY)});
+function fail(e){FAILED=true;DIET=false;try{for(const f of window.WM_CLASSICON||[])f();SBsig='';BUF.bst=null}catch(err){}READY=false;ACTIVE=false;try{if(typeof DRS!=='undefined')DRS=null}catch(err){}ST.state='failed';ST.err=(e&&e.message)||String(e);console.error('[bab] falling back to the classic renderer:',e);
  try{cv.style.opacity='';if(bcv)bcv.style.display='none';resize()}catch(err){}}
 async function boot(){
  await LIBS;if(FAILED)return;
  bcv=document.createElement('canvas');bcv.id='bcv';bcv.setAttribute('aria-hidden','true');bcv.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none;touch-action:none';
  cv.parentNode.insertBefore(bcv,cv);bcv.width=2;bcv.height=2; // sized on the first battle frame (the menu shows still art)
- bcv.addEventListener('webglcontextlost',e=>{e.preventDefault();fail(new Error('the phone released the 3D view (memory)'))},false);
+ bcv.addEventListener('webglcontextlost',e=>{e.preventDefault();fail(new Error('the phone released the 3D view (memory)'));try{WM_RECOVER()}catch(err){}},false);
  engine=new BABYLON.Engine(bcv,false,{preserveDrawingBuffer:false,stencil:true,antialias:false,alpha:false,powerPreference:'high-performance',doNotHandleContextLost:true},false);addEventListener('pagehide',()=>{try{engine&&engine.dispose()}catch(e){}});
  // lighter graphics (p_safe.js): every picture texture is drawn at most 512 pixels wide (render targets and shadows have their own limit)
  if(window.WM_SAFE)try{const c=engine.getCaps();c.maxTextureSize=Math.min(c.maxTextureSize,512)}catch(e){}
  // iPhone guard: the bloom blur reads the GPU's varying limit; some browsers report 0, which breaks the blur shader
  const CAPS=engine.getCaps();if(!(CAPS.maxVaryingVectors>=8))CAPS.maxVaryingVectors=8;
  for(const C of [BABYLON.ThinBlurPostProcess,BABYLON.BlurPostProcess]){const P=C&&C.prototype;if(P&&Object.prototype.hasOwnProperty.call(P,'_glslFloat')){const f=P._glslFloat;P._glslFloat=function(x,d){return f.call(this,typeof x==='number'&&isFinite(x)?x:0,d)}}}
- engine.disableManifestCheck=true;try{astcInit()}catch(e){ASTC=false;console.warn('[bab] compressed textures off',e)}
+ engine.disableManifestCheck=true;try{astcInit();await Promise.race([astcStarter(),new Promise(r=>setTimeout(r,25000))])}catch(e){ASTC=false;console.warn('[bab] compressed textures off',e)}
  scene=new BABYLON.Scene(engine);scene.useRightHandedSystem=true;scene.clearColor=new BABYLON.Color4(.16,.15,.12,1);scene.skipPointerMovePicking=true;scene.autoClearDepthAndStencil=true;
  scene.blockMaterialDirtyMechanism=false;
  camB=new BABYLON.FreeCamera('wmcam',V3(0,10,10),scene);camB.minZ=.5;camB.maxZ=220;camB.fov=.72;camB.inputs.clear();
@@ -6873,6 +6902,10 @@ function rawTex(cap,o={}){if(!cap)return null;let t;
   t=new BABYLON.Texture(url,scene,!o.mip,false,BABYLON.Texture.TRILINEAR_SAMPLINGMODE,null,null,null,false,undefined,undefined,undefined,undefined,'.png')}
  t.wrapU=t.wrapV=o.rep?BABYLON.Texture.WRAP_ADDRESSMODE:BABYLON.Texture.CLAMP_ADDRESSMODE;if(o.mip)t.anisotropicFilteringLevel=8;return t}
 function urlTex(url,rep,rgb){try{url=wmTexSz(url)}catch(e){}const u=url.startsWith('data:')?dataURLBlob(url):url;const ac=astcOf(url);
+ const lk=ac&&ACLO&&ACLO.i[ac.slice(12,ac.indexOf('.ktx'))];
+ if(lk){const wr=rep?BABYLON.Texture.WRAP_ADDRESSMODE:BABYLON.Texture.CLAMP_ADDRESSMODE,o=ACLO.o+lk[0];
+  const t=new BABYLON.Texture('data:starter/'+ac,scene,false,false,BABYLON.Texture.TRILINEAR_SAMPLINGMODE,null,null,ACLO.b.slice(o,o+lk[1]),false,undefined,undefined,undefined,undefined,'.ktx');
+  t.wrapU=t.wrapV=wr;t.anisotropicFilteringLevel=8;ACQ.push({t,url,ac,n:0});acPump();return t}
  if(ac){const t=new BABYLON.Texture(ac,scene,false,false,BABYLON.Texture.TRILINEAR_SAMPLINGMODE,null,()=>{if(t._acf)return;t._acf=1;console.warn('[bab] using the original picture:',url);t.updateURL(url,null,undefined,'.'+url.split('?')[0].split('.').pop())},null,false,undefined,undefined,undefined,undefined,'.ktx');
   t.wrapU=t.wrapV=rep?BABYLON.Texture.WRAP_ADDRESSMODE:BABYLON.Texture.CLAMP_ADDRESSMODE;t.anisotropicFilteringLevel=8;return t}
  const t=new BABYLON.Texture(u,scene,false,false,BABYLON.Texture.TRILINEAR_SAMPLINGMODE,null,()=>console.warn('[bab] texture failed',url.slice(0,60)),null,false,rgb?BABYLON.Constants.TEXTUREFORMAT_RGB:undefined,undefined,undefined,undefined,u.startsWith('blob:')?'.jpg':undefined);
@@ -6990,8 +7023,8 @@ function geo(id,src){let g=GEO[id];if(g)return g;if(id==='b|cy')src=cutCloth(src
 const SRCB=new Map(),SRC0=new Float32Array(0);let srcSweepT=0;
 function srcSweep(){const now=performance.now();if(now-srcSweepT<5000||!SRCB.size)return;srcSweepT=now;const D=TEXR_SH&&TEXR_SH.data;if(!D)return;
  const old=s=>{const t=SRCB.get(s);return t!==undefined&&now-t>12000};
- for(const k in D.M){const m=D.M[k];if(!m)continue;for(const p of ['base','head'])if(m[p]&&m[p]!==SRC0&&old(m[p])){SRCB.delete(m[p]);m[p]=SRC0}}
- for(const k in D.UM){if(k==='lcraft')continue;const u=D.UM[k];if(!u)continue;for(const L of [u.hi,u.lo])if(L)for(const p in L)if(L[p]&&L[p]!==SRC0&&old(L[p])){SRCB.delete(L[p]);L[p]=SRC0}}}
+ for(const k in D.M){const m=D.M[k];if(!m)continue;for(const p of ['base','head']){const x=WM_PEEK(m,p);if(x&&x!==SRC0&&old(x)){SRCB.delete(x);m[p]=SRC0}}}
+ for(const k in D.UM){if(k==='lcraft')continue;const u=D.UM[k];if(!u)continue;for(const L of [u.hi,u.lo])if(L)for(const p in L){const x=WM_PEEK(L,p);if(x&&x!==SRC0&&old(x)){SRCB.delete(x);L[p]=SRC0}}}}
 // a mesh with its own copy of the geometry and the source's material (see group() for why instanced meshes must not share geometry)
 function ownGeo(base,name){const m=new BABYLON.Mesh(name,scene);base.geometry.copy(name+'_g').applyToMesh(m);m.material=base.material;
  if(base.subMeshes&&base.subMeshes.length>1){m.subMeshes=[];for(const s of base.subMeshes)new BABYLON.SubMesh(s.materialIndex,s.verticesStart,s.verticesCount,s.indexStart,s.indexCount,m)}return m}
@@ -7641,13 +7674,14 @@ function natGen(){const th=MTH,rnd=rngOf((typeof seed!=='undefined'?seed:1)*977+
   for(const [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]]){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=MW||Y>=MH||QB_RSET.has(ti(X,Y))||terr[ti(X,Y)]===2)continue;const s=m.length;pole(m,X+.5-dx*.25,Y+.5-dy*.25);items.push([s,m.length,X,Y,1]);c++;break}}}
  NAT.a=F32(m);NAT.items=items;NAT.sig='';NAT.mapKey=MW+'x'+MH+':'+seed+':'+MTH+':'+(typeof QB_RSET!=='undefined'&&QB_RSET?QB_RSET.size:0)}
 function natBuild(){const key=MW+'x'+MH+':'+seed+':'+MTH+':'+(typeof QB_RSET!=='undefined'&&QB_RSET?QB_RSET.size:0);if(NAT.mapKey!==key||!NAT.a)natGen();
- const VB=visBlds();let sig='';for(const b of VB)sig+=b.tx+','+b.ty+b.type+';';if(sig===NAT.sig&&NAT.buf)return;NAT.sig=sig;
+ const VB=visBlds();let sig='';for(const b of VB)sig+=b.tx+','+b.ty+b.type+';';const B3=!!window.WM_BAB3D;if(sig===NAT.sig&&(NAT.buf||B3))return;NAT.sig=sig;
  const block=new Uint8Array(MW*MH);for(const b of VB){const d=BD[b.type];for(let y=b.ty-1;y<=b.ty+d.h;y++)for(let x=b.tx-1;x<=b.tx+d.w;x++)if(x>=0&&y>=0&&x<MW&&y<MH)block[y*MW+x]=1}
  const road=typeof QB_RSET!=='undefined'&&QB_RSET;let n=0;const use=NAT.use=[];for(const it of NAT.items){const i=it[3]*MW+it[2];if(block[i]||(!it[4]&&road&&road.has(i)))continue;use.push(it);n+=it[1]-it[0]}
+ if(B3){NAT.n=n/10;return}
  const a=new Float32Array(Math.max(n,30));let o=0;for(const it of use){a.set(NAT.a.subarray(it[0],it[1]),o);o+=it[1]-it[0]}
  if(!NAT.buf)NAT.buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,NAT.buf);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);NAT.n=n/10}
 // both are refreshed whenever the static batch is rebuilt (a building appears, is destroyed or comes into view)
-let lastB=null;
+let lastB=null;(window.WM_CLASSICON=window.WM_CLASSICON||[]).push(()=>{lastB=null;NAT.sig=''});
 {const _sb=staticBlds;staticBlds=function(t){const r=_sb(t);try{if(BUF.bst&&BUF.bst!==lastB&&BUF.bst.multi){if(typeof ULTRA!=='undefined'&&ULTRA.on&&GL2)decalBuild();
   natBuild();if(NAT.n>0){BUF.bst.multi.push({b:NAT.buf,n:NAT.n,tri:1,nat:true});BUF.bst.n+=NAT.n}lastB=BUF.bst}}catch(e){console.error('world',e)}return r}}
 {const _bw=buildWorld;buildWorld=function(){const r=_bw.apply(this,arguments);NAT.a=null;try{if(NAT.buf)gl.deleteBuffer(NAT.buf)}catch(e){}NAT.buf=null;NAT.sig='';WM_DC=null;dcSig='';lastB=null;return r}}
