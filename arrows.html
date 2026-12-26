@@ -5373,7 +5373,7 @@ window.__WM&&(window.__WM.is2D=()=>IS2D);
 
 // ===== Milestone 1: Quick Battle (Desert Frontier), HQ radar, base roads, track animation,
 //       camera reset, Settings & diagnostics, fallback reason/retry, WebGL context-loss recovery =====
-var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.26-ARROWS-1',QB_ON=false,WM_2D_REASON='';
+var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.26-ARROWS-2',QB_ON=false,WM_2D_REASON='';
 const QB_SEED=40812;   // fixed map seed: every Quick Battle uses the same Desert Frontier map
 (function(){
 // ---------- deterministic map for Quick Battle ----------
@@ -6010,6 +6010,26 @@ TEXR_SH.addPack=function(TX,UX){for(const k in TX||{}){const r=TX[k];M[k]={mr:r.
   IMG[k]={b:new Image(),mr:r.mr?new Image():null};wmLazySrc(IMG[k].b,'assets/tex/'+k+'_b'+TS+'.jpg');wmLazySrc(IMG[k].mr,'assets/tex/'+k+'_mr.jpg')}
  for(const k in UX||{}){const r=UX[k],o={mr:r.mr,mount:r.mount||0,rotP:r.rotP,rotT:r.rotT,hi:{},lo:{},icon:{}};for(const q in r.hi)lz(o.hi,q,decUV,r.hi[q]);for(const q in r.lo)lz(o.lo,q,decUV,r.lo[q]);for(const q in r.icon)lz(o.icon,q,decCol,r.icon[q]);UM[k]=o;
   const ik='u_'+k;IMG[ik]={b:new Image(),mr:r.mr?new Image():null};wmLazySrc(IMG[ik].b,'assets/tex/'+ik+'_b'+TS+'.jpg');wmLazySrc(IMG[ik].mr,'assets/tex/'+ik+'_mr.jpg')}}
+
+// ---- nation radars: the dish came baked into the building. Cut it loose along a clean plane so it can turn like the Vanguard one ----
+{const CUT={rad_fed:{y:1.665,c:[1,1],r:.25},rad_con:{y:1.5,c:[1,.905],r:.27}};
+ const cut=(src,y,c,r)=>{const lo=[],hi=[];let uv=null,ud=1e9;
+  const tri=(out,P)=>{for(let k=1;k<P.length-1;k++)for(const v of [P[0],P[k],P[k+1]])for(let i=0;i<10;i++)out.push(v[i])};
+  for(let i=0;i<src.length;i+=30){const V=[0,10,20].map(o=>Array.from(src.subarray(i+o,i+o+10))),up=V.map(v=>v[1]>=y);
+   if(up[0]===up[1]&&up[1]===up[2]){tri(up[0]?hi:lo,V);continue}
+   const A=[],B=[];for(let k=0;k<3;k++){const p=V[k],q=V[(k+1)%3];(up[k]?A:B).push(p);if(up[k]!==up[(k+1)%3]){const f=(y-p[1])/(q[1]-p[1]),m=p.map((x,j)=>x+(q[j]-x)*f);A.push(m);B.push(m.slice());const d=Math.abs(m[6]%1);if(d<ud){ud=d;uv=m}}}
+   if(A.length>2)tri(hi,A);if(B.length>2)tri(lo,B)}
+  // turntable: a short drum closes the cut on both sides
+  const u=uv||src.subarray(0,10),N=20,drum=(out,y0,y1,rr)=>{const v=(x,yy,z,nx,ny,nz)=>[x,yy,z,nx,ny,nz,u[6],u[7],u[8],u[9]];
+   for(let k=0;k<N;k++){const a=k/N*6.28319,b=(k+1)/N*6.28319,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),X=c[0],Z=c[1];
+    tri(out,[v(X,y1,Z,0,1,0),v(X+cb*rr,y1,Z+sb*rr,0,1,0),v(X+ca*rr,y1,Z+sa*rr,0,1,0)]);
+    tri(out,[v(X+ca*rr,y0,Z+sa*rr,ca,0,sa),v(X+ca*rr,y1,Z+sa*rr,ca,0,sa),v(X+cb*rr,y1,Z+sb*rr,cb,0,sb),v(X+cb*rr,y0,Z+sb*rr,cb,0,sb)])}};
+  drum(lo,y-.05,y+.012,r);for(let i=0;i<hi.length;i+=10){hi[i]-=c[0];hi[i+1]-=y;hi[i+2]-=c[1]}
+  return [Float32Array.from(lo),Float32Array.from(hi)]};
+ const _ap=TEXR_SH.addPack;TEXR_SH.addPack=function(TX,UX){const rv=_ap.apply(this,arguments);for(const k in CUT)if(TX&&TX[k]&&M[k]&&!M[k].head)try{const C=CUT[k],raw=M[k],gp=Object.getOwnPropertyDescriptor(raw,'base').get;let P=null;
+   // stays packed until a radar is really on screen, like every other model
+   for(const [n,i] of [['base',0],['head',1]]){let v;const get=()=>{if(v===undefined){if(!P)P=cut(gp(),C.y,C.c,C.r);v=P[i];P[i]=null}return v};get.peek=()=>v;Object.defineProperty(raw,n,{configurable:true,enumerable:true,get,set(x){v=x}})}
+   M[k].mount=[C.c[0],C.y,C.c[1]]}catch(e){console.warn('[nation] radar',k,e)}return rv}}
 TEXR_SH.wg={units:t=>(UON&&G)?unitDraws(t):[],tex:k=>G?texFor(k):null,teamC:t=>TCU(t),TC,
  heads:t=>{const L=[];if(!G)return L;for(const b of blds){const k=keyOf(b);if(!M[k]||b.hp<=0||!visTo(0,b)||!inViewP(b.x,b.y,160))continue;if(b.born!==undefined&&t-b.born<1.4)continue;
   if(M[k].head&&M[k].mount){const h=headBuf(k),m=M[k].mount;const yaw=b.type==='rad'?(b.anim||t)*1.1:(b.tang||0),f=b.max?1-b.hp/b.max:0;L.push({key:k,team:b.team,b:h.b,n:h.n,off:[b.tx+m[0],m[1],b.ty+m[2],yaw],dm:[f>.1?Math.min(1,(f-.1)/.85):0,(b.id||0)*.37%7,0]})}
@@ -7059,6 +7079,7 @@ function models(t){const D=TEXR_SH.data;if(!D)return;const M=D.M,UM=D.UM;try{src
  for(const b of blds){const k=D.keyOf(b);if(!M[k]||!M[k].base||!visTo(0,b))continue;if(b.born!==undefined&&t-b.born<1.4)continue;
   put(group('b|'+k+'|'+b.team,geo('b|'+k,M[k].base),bMat(k,M[k].mr,b.team)),trs(b.tx,0,b.ty,0),bDmg(b))}
  for(const h of TEXR_SH.wg.heads(t)){const m=M[h.key];if(!m||!m.head)continue;put(group('h|'+h.key+'|'+h.team,geo('h|'+h.key,m.head),bMat(h.key,m.mr,h.team)),trs(h.off[0],h.off[1],h.off[2],h.off[3]),h.dm)}
+ try{nfMesh(t,D)}catch(e){if(!window.__nm){window.__nm=1;console.warn('[nation] moving parts',e)}}
  // destroyed buildings collapse in on themselves (p_motion.js keeps the list and the dust)
  if(typeof WM_COL!=='undefined')for(const c of WM_COL){if(!M[c.k]||!M[c.k].base||!c.vis)continue;const e=Math.min(1,Math.max(0,(G.time-c.t0)/c.dur)),f=e*e*(3-2*e);if(e>=1)continue;
   const sy=Math.max(.06,1-f*.94),sh=(1-e)*.025,lx=c.lean[0]*f,lz=c.lean[1]*f,X=c.tx+Math.sin(G.time*61+c.sd)*sh,Z=c.ty+Math.cos(G.time*53+c.sd)*sh;
@@ -7559,12 +7580,50 @@ function bldFx(dt){const D=TEXR_SH&&TEXR_SH.data;const tN=performance.now()*.001
     if(Math.random()<.85)fxs('fire',X+rr(-.08,.08),1.1,Z+rr(-.08,.08),{life:rr(.45,.7),s0:.16,s1:rr(.28,.38),c:[1,.85,.5,.9],v:[rr(-.05,.05),rr(.35,.55),rr(-.05,.05)],dr:1,rot:rr(0,6.28),ease:1,fin:.03,fout:.35});
     if(Math.random()<.4)fxs('spark',X+rr(-.06,.06),1.16,Z+rr(-.06,.06),{life:rr(.4,.7),s0:.03,s1:.02,c:[1,.8,.35,1],v:[rr(-.3,.3),rr(.6,1.1),rr(-.3,.3)],g:2.2,dr:.3,fin:.02,fout:.5});
     if(Math.random()<.7)fxs('smoke',X+rr(-.05,.05),1.3,Z+rr(-.05,.05),{life:rr(2.6,3.6),s0:.24,s1:rr(1.1,1.5),c:[.42,.4,.37,.5],v:[rr(.03,.1),rr(.4,.55),rr(-.02,.05)],dr:.3,rot:rr(0,6.28),spin:rr(-.2,.2),ease:1,fin:.06,fout:.6,cs:Math.floor(rr(0,4)),cn:.01})}}}}
+
+// ---- living buildings for the Federation and the Concord. Points are measured on each nation's own models (tiles from the corner) ----
+// Federation: heavy industry, so coal smoke, molten crucibles, welding. Concord: energy, so turning light rings, arcs, pale vapour.
+const NFA=new Map();let RINGB=null,RINGM=null;
+const NFTEAL=[.3,1,.82];
+function nfPlume(X,Y,Z,c,s0,s1,l0,l1,up){fxs('smoke',X+rr(-.05,.05),Y,Z+rr(-.05,.05),{life:rr(l0,l1),s0:s0*rr(.85,1.15),s1:s1*rr(.85,1.2),c,v:[rr(.05,.16),up*rr(.85,1.15),rr(-.04,.06)],dr:.25,rot:rr(0,6.28),spin:rr(-.18,.18),ease:1,fin:.07,fout:.6,cs:Math.floor(rr(0,4)),cn:.01})}
+function nfWeld(X,Y,Z,c){fxs('glow',X,Y,Z,{life:.12,s0:rr(.28,.5),s1:.2,c:[c[0],c[1],c[2],.95],fin:.02,fout:.6});for(let j=0;j<4;j++)fxs('spark',X,Y,Z,{life:rr(.3,.6),s0:.035,s1:.02,c:[1,.85,.5,1],v:[rr(-.7,.7),rr(.3,1.1),rr(-.7,.7)],g:3,dr:.3,fin:.02,fout:.5})}
+function nfArc(a,b,c){for(let i=0;i<=8;i++){const f=i/8,w=Math.sin(f*3.14)*.09;fxs('spark',a[0]+(b[0]-a[0])*f+rr(-w,w),a[1]+(b[1]-a[1])*f+rr(-w,w),a[2]+(b[2]-a[2])*f+rr(-w,w),{life:.14,s0:.07,s1:.04,c:[c[0],c[1],c[2],1],v:[0,0,0],g:0,fin:.01,fout:.5})}}
+const nfDot=(X,Y,Z,s,c,a,l)=>fxs('glow',X,Y,Z,{life:l||.3,s0:s,s1:s*.8,c:[c[0],c[1],c[2],a],fin:.05,fout:.6});
+// a burst timer per building: true for d seconds out of every p, each building on its own beat
+const nfBeat=(b,t,p,d)=>((t+b.id*1.37)%p)<d;
+const NFX={
+ cy_fed:(b,x,z,t)=>{for(const q of [1.07,1.55])if(Math.random()<.75)nfPlume(x+1.8,2.42,z+q,[.36,.34,.32,.42],.17,.95,2.6,3.8,.5)},
+ pow_fed:(b,x,z,t)=>{for(const q of [1.09,1.63])nfPlume(x+q,2.4,z+1.43,[.38,.36,.34,.45],.26,1.35,3,4.4,.45);
+  if(nfBeat(b,t,3.1,.35)){const s=Math.random()<.5;s?nfArc([x+1.02,.72,z+2.05],[x+1.6,.72,z+2.05],[.7,.85,1]):nfArc([x+2.35,.62,z+1.95],[x+2.8,.7,z+2.2],[.7,.85,1])}},
+ ref_fed:(b,x,z,t)=>{nfPlume(x+3.35,1.62,z+2.45,[.19,.18,.165,.6],.2,1.15,2.6,3.8,.5);if(Math.random()<.6)nfPlume(x+3.4,1.55,z+1.58,[.21,.2,.185,.5],.15,.85,2.2,3.2,.45);
+  for(const q of [1.74,2.42]){const f=.8+.2*Math.sin(t*5+q*9);nfDot(x+2.5,.62,z+q,.5*f,[1,.45,.12],.6,.35);if(Math.random()<.35)fxs('spark',x+2.5+rr(-.1,.1),.62,z+q+rr(-.1,.1),{life:rr(.4,.8),s0:.035,s1:.02,c:[1,.7,.25,1],v:[rr(-.25,.25),rr(.7,1.3),rr(-.25,.25)],g:2,dr:.3,fin:.02,fout:.5});if(Math.random()<.22)nfPlume(x+2.5,.7,z+q,[.6,.45,.35,.25],.14,.55,1.2,1.9,.4)}},
+ fac_fed:(b,x,z,t)=>{if(Math.random()<.65)nfPlume(x+2.76,.92,z+.55,[.27,.26,.25,.5],.13,.75,2,3,.42);if(nfBeat(b,t,4.3,1.3)&&Math.random()<.6)nfWeld(x+1.9+.25*Math.sin(t*.6),.38,z+1.95,[.75,.88,1])},
+ bar_fed:(b,x,z,t)=>{const a=t*1.5+b.id;nfDot(x+1.5+Math.cos(a)*.33,2.06,z+.75+Math.sin(a)*.33,.2,[1,.82,.5],.9,.22)},
+ air_fed:(b,x,z,t)=>{const f=(t*.45+b.id*.3)%1;for(const q of [2.08,2.9])nfDot(x+.65+f*2.75,.14,z+q,.17,[1,.72,.3],.95,.45)},
+ cy_con:(b,x,z,t)=>{const p=.5+.5*Math.sin(t*2);nfDot(x+1.5,2.95,z+1.5,.3+.2*p,NFTEAL,.65,.3);if(Math.random()<.35)fxs('spark',x+1.5+rr(-.25,.25),2.3,z+1.5+rr(-.25,.25),{life:rr(.7,1.1),s0:.035,s1:.015,c:[NFTEAL[0],NFTEAL[1],NFTEAL[2],1],v:[0,rr(.5,.9),0],g:0,fin:.1,fout:.5})},
+ pow_con:(b,x,z,t)=>{const p=.5+.5*Math.sin(t*3+b.id);nfDot(x+1.77,1.7,z+1,.42+.22*p,NFTEAL,.55,.3);if(Math.random()<.45)nfPlume(x+1.77,1.74,z+1,[.48,.66,.62,.28],.2,.8,1.8,2.8,.5);
+  if(nfBeat(b,t,2.3,.3)){const q=[[.72,1.38,.72],[.5,1.3,1.48],[.95,1.12,2.25]][Math.floor((t+b.id)/2.3)%3];nfArc([x+q[0],q[1],z+q[2]],[x+1.3,1.3,z+1.1],[.55,1,.92])}},
+ ref_con:(b,x,z,t)=>{for(const q of [1.83,2.72]){if(Math.random()<.7)nfPlume(x+q,2.62,z+.93,[.42,.64,.58,.4],.16,.9,2.2,3.4,.48);nfDot(x+q,2.62,z+.93,.24+.08*Math.sin(t*4+q),NFTEAL,.5,.3)}
+  const f=(t*.4+b.id*.21)%1;nfDot(x+2.12,1.05-.42*f,z+1.45+1.35*f,.22,NFTEAL,.85,.3);nfDot(x+3.12,.92-.1*f,z+1.75+1.6*((f+.5)%1),.2,NFTEAL,.7,.3)},
+ fac_con:(b,x,z,t)=>{if(nfBeat(b,t,3.7,1.4)&&Math.random()<.65)Math.random()<.5?nfWeld(x+1.32,.5,z+2.28,NFTEAL):nfWeld(x+1.88,.72,z+2.22,NFTEAL);if(Math.random()<.35)nfPlume(x+.8,1.28,z+1.3,[.48,.6,.57,.32],.12,.6,1.6,2.4,.4)},
+ bar_con:(b,x,z,t)=>{const p=(t*.7+b.id*.3)%1;nfDot(x+2.05,1.75+.6*p,z+.92,.16,NFTEAL,.9*(1-p*.5),.25)},
+ air_con:(b,x,z,t)=>{const f=(t*.5+b.id*.3)%1;for(const q of [.92,1.36])nfDot(x+1.95+f*1.65,.12,z+q,.16,NFTEAL,.95,.45)}};
+function nfTick(dt,t,D){if(!D)return;for(const b of blds){const F=NFX[D.keyOf(b)];if(!F||b.hp<=0||!visTo(0,b)||!inViewP(b.x,b.y,90))continue;if(b.born!==undefined&&b.born!==null&&BFT-b.born<1.4)continue;
+  const a=(NFA.get(b.id)||0)+dt;if(a<.14){NFA.set(b.id,a);continue}NFA.set(b.id,0);F(b,b.tx,b.ty,t)}}
+// turning parts: Federation dishes, Concord light rings ([x,y,z], radius, spin speed, tilt)
+const NDISH={cy_fed:[1.22,1.44,1.5,1],air_fed:[2.97,1.64,.72,.55]};
+const NRING={cy_con:[[1.5,2.32,1.5,.62,.9,0],[1.5,2.6,1.5,.44,-1.4,0]],pow_con:[[1.77,1.15,1,.86,1.1,.34],[1.77,1.15,1,.94,-.8,-.3]],air_con:[[1.17,1.62,1.1,.52,1,0]]};
+function nfRing(){if(RINGB)return RINGB;const L=[];for(let k=0;k<3;k++){const p=[];for(let i=0;i<=16;i++){const a=(k+i/16*.74)*2.0944;p.push(new BABYLON.Vector3(Math.cos(a),0,Math.sin(a)))}L.push(BABYLON.MeshBuilder.CreateTube('nr'+k,{path:p,radius:.017,tessellation:6,cap:BABYLON.Mesh.CAP_ALL},scene))}
+ RINGB=BABYLON.Mesh.MergeMeshes(L,true);RINGB.setEnabled(false);RINGB.isPickable=false;RINGM=new BABYLON.StandardMaterial('natRing',scene);RINGM.disableLighting=true;RINGM.emissiveColor=new BABYLON.Color3(.24,.8,.68);return RINGB}
+function nfMesh(t,D){const X=BABYLON.Matrix;for(const b of blds){const k=D.keyOf(b),d=NDISH[k],R=NRING[k];if(!d&&!R||b.hp<=0||!D.M[k]||!visTo(0,b)||!inViewP(b.x,b.y,160)||(b.born!==undefined&&t-b.born<1.4))continue;const a=(b.anim||0);
+  if(d){const m=D.M.qbDish;if(m&&m.head){const s=d[3],M=trs(b.tx+d[0],d[1],b.ty+d[2],a*.8+b.id);for(const i of [0,1,2,4,5,6,8,9,10])M[i]*=s;put(group('h|qbDish|'+b.team,geo('h|qbDish',m.head),bMat('qbDish',m.mr,b.team)),M,bDmg(b))}}
+  if(R)for(const r of R){const M=X.Scaling(r[3],r[3],r[3]).multiply(X.RotationY(a*r[4])).multiply(X.RotationX(r[5])).multiply(X.RotationY(a*.35*Math.sign(r[4])));M.setTranslationFromFloats(b.tx+r[0],r[1]+.03*Math.sin(a*1.3+b.id),b.ty+r[2]);put(group('x|natRing',nfRing(),RINGM),M.asArray())}}}
 function fxFrame(){if(!FX){try{makeFX()}catch(e){console.warn('[bab] fx',e);FX={ok:false,S:{}}}}try{themeLook()}catch(e){}if(!FX.ok)return;
  const now=performance.now(),dt=fxLast?Math.min(.1,(now-fxLast)/1000):1/60;fxLast=now;
  // keep battles smooth: when frames get slow, fewer smoke/spark/debris particles are spawned (fireballs and muzzle flashes always stay)
  FXEMA+=(dt-FXEMA)*.05;FXKEEP=FXEMA<.022?1:FXEMA<.03?.65:FXEMA<.045?.4:.25;
  const frozen=!running||paused||(G&&G.tpause&&!((window.WM_CINE&&WM_CINE.on())||(window.WM_FILM&&WM_FILM.on())));FXT=frozen?0:dt;
- if(!frozen){try{fxProj()}catch(e){}try{snowFrame(dt)}catch(e){}try{bldFx(dt)}catch(e){}}
+ if(!frozen){try{fxProj()}catch(e){}try{snowFrame(dt)}catch(e){}try{bldFx(dt)}catch(e){}try{nfTick(dt,performance.now()*.001,TEXR_SH.data)}catch(e){}}
  const ar=Math.max(.05,scene.getAnimationRatio()||1);
  for(const k in FX.S){const S=FX.S[k];S.ps.updateSpeed=frozen?0:dt/ar;S.ps.manualEmitCount=S.q.length;S.qi=0}}
 function fxAfter(){if(!FX||!FX.ok)return;for(const k in FX.S){const S=FX.S[k];S.q.length=0;S.qi=0}}
