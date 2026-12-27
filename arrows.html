@@ -5373,7 +5373,7 @@ window.__WM&&(window.__WM.is2D=()=>IS2D);
 
 // ===== Milestone 1: Quick Battle (Desert Frontier), HQ radar, base roads, track animation,
 //       camera reset, Settings & diagnostics, fallback reason/retry, WebGL context-loss recovery =====
-var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.26-ARROWS-2',QB_ON=false,WM_2D_REASON='';
+var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.26-ARROWS-3',QB_ON=false,WM_2D_REASON='';
 const QB_SEED=40812;   // fixed map seed: every Quick Battle uses the same Desert Frontier map
 (function(){
 // ---------- deterministic map for Quick Battle ----------
@@ -6844,8 +6844,16 @@ const GL_VC=`
 #ifdef WM_TEAM
 {float l0=dot(surfaceAlbedo,vec3(.3,.59,.11));surfaceAlbedo=max(mix(vec3(l0),surfaceAlbedo,1.12),0.);surfaceAlbedo=pow(surfaceAlbedo,vec3(1.12))*1.18;}
 {float lum=dot(surfaceAlbedo,vec3(.3,.59,.11));surfaceAlbedo*=wmCamo;surfaceAlbedo=mix(surfaceAlbedo,wmTeam.rgb*(lum*1.6+.02),wmTeam.a*smoothstep(.55,.85,normalW.y));}
+// lively units and buildings: lift the dark and middle tones, keep the deepest creases dark for contrast, enrich the colour (wmPop: curve, gain, colour, fill)
+{surfaceAlbedo.b=mix(surfaceAlbedo.b,min(surfaceAlbedo.b,surfaceAlbedo.g*1.05),smoothstep(1.25,1.9,surfaceAlbedo.r/max(surfaceAlbedo.g,.002)));// reds stay red, not pink, under the blue team tint
+ float l=max(dot(surfaceAlbedo,vec3(.3,.59,.11)),.0005);float t=pow(l,wmPop.x)*wmPop.y*mix(.45,1.,smoothstep(.001,.02,l))*(1.+.7*step(.5,wmTint.a));
+ float mx=max(surfaceAlbedo.r,max(surfaceAlbedo.g,surfaceAlbedo.b)),mn=min(surfaceAlbedo.r,min(surfaceAlbedo.g,surfaceAlbedo.b)),sa=(mx-mn)/max(mx,.001);t*=1.-.5*smoothstep(.35,.85,sa);t=t<.3?t:.3+(t-.3)*.62;t=max(t,l*.95);
+ vec3 c=surfaceAlbedo*min(t/l,7.);surfaceAlbedo=clamp(mix(vec3(t),c,wmPop.z),0.,.95);}
 #endif`;
 const GL_FC=`
+#ifdef WM_TEAM
+finalColor.rgb+=surfaceAlbedo*wmPop.w;
+#endif
 #ifdef WM_DBGALB
 finalColor.rgb=surfaceAlbedo;
 #endif
@@ -6886,8 +6894,11 @@ float wmVn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
 const GL_MR=`
 #if defined(WM_VC)||defined(WM_TER)
 metallicRoughness=wmMR;
+#endif
+#ifdef WM_TEAM
+metallicRoughness.r*=.45;
 #endif`;
-const TP={},TS={},TG={};const U={F:[64,64,30,80],T:[0,0,0,0],T2:[2.6,1,1.05,1.1]};const TT={};let FOGT=null,WHITE=null;
+const WM_POP=window.WM_POP=[.68,1.15,1.3,.12];const TP={},TS={},TG={};const U={F:[64,64,30,80],T:[0,0,0,0],T2:[2.6,1,1.05,1.1]};const TT={};let FOGT=null,WHITE=null;
 function registerPlugin(){
  class WMP extends BABYLON.MaterialPluginBase{
   constructor(m){super(m,'WMP',300,{WM_PH:false,WM_DBGALB:false,WM_DBGNDL:false,WMP:false,WM_TER:false,WM_VC:false,WM_TEAM:false,WM_TINT:false,WM_TRK:false,WM_DMG:false});this.md={};this.trk=[0,0,0,0];this.team=[0,0,0,0];this.camo=[1,1,1];this.tint=[0,0,0,0];this._enable(true)}
@@ -6897,10 +6908,10 @@ function registerPlugin(){
   getClassName(){return'WMP'}
   isCompatible(sl){return sl===BABYLON.ShaderLanguage.GLSL}
   getSamplers(s){s.push('wmFog','wmSp','wmDet','wmHW','wmN','wmDc','wmG','wmD','wmS','wmR','wmAs','wmCo')}
-  getUniforms(){return{ubo:[{name:'wmF',size:4,type:'vec4'},{name:'wmT',size:4,type:'vec4'},{name:'wmT2',size:4,type:'vec4'},{name:'wmTeam',size:4,type:'vec4'},{name:'wmCamo',size:3,type:'vec3'},{name:'wmTint',size:4,type:'vec4'},{name:'wmTrk',size:4,type:'vec4'}],
-   fragment:'uniform vec4 wmF;uniform vec4 wmT;uniform vec4 wmT2;uniform vec4 wmTeam;uniform vec3 wmCamo;uniform vec4 wmTint;uniform vec4 wmTrk;'}}
+  getUniforms(){return{ubo:[{name:'wmF',size:4,type:'vec4'},{name:'wmT',size:4,type:'vec4'},{name:'wmT2',size:4,type:'vec4'},{name:'wmTeam',size:4,type:'vec4'},{name:'wmCamo',size:3,type:'vec3'},{name:'wmTint',size:4,type:'vec4'},{name:'wmTrk',size:4,type:'vec4'},{name:'wmPop',size:4,type:'vec4'}],
+   fragment:'uniform vec4 wmF;uniform vec4 wmT;uniform vec4 wmT2;uniform vec4 wmTeam;uniform vec3 wmCamo;uniform vec4 wmTint;uniform vec4 wmTrk;uniform vec4 wmPop;'}}
   bindForSubMesh(u){u.updateFloat4('wmF',U.F[0],U.F[1],U.F[2],U.F[3]);u.updateFloat4('wmT',U.T[0],U.T[1],U.T[2],U.T[3]);u.updateFloat4('wmT2',U.T2[0],U.T2[1],U.T2[2],U.T2[3]);
-   u.updateFloat4('wmTeam',this.team[0],this.team[1],this.team[2],this.team[3]);u.updateFloat3('wmCamo',this.camo[0],this.camo[1],this.camo[2]);u.updateFloat4('wmTint',this.tint[0],this.tint[1],this.tint[2],this.tint[3]);u.updateFloat4('wmTrk',this.trk[0],this.trk[1],this.trk[2],this.trk[3]);
+   u.updateFloat4('wmTeam',this.team[0],this.team[1],this.team[2],this.team[3]);u.updateFloat3('wmCamo',this.camo[0],this.camo[1],this.camo[2]);u.updateFloat4('wmTint',this.tint[0],this.tint[1],this.tint[2],this.tint[3]);u.updateFloat4('wmTrk',this.trk[0],this.trk[1],this.trk[2],this.trk[3]);u.updateFloat4('wmPop',WM_POP[0],WM_POP[1],WM_POP[2],WM_POP[3]);
    u.setTexture('wmFog',FOGT||WHITE);
    if(this.md.ter){const S=this.md.ph?(U.T[3]>.5?TS:(U.T[2]>.5?TP:TG)):TT;for(const k of ['Sp','Det','HW','Dc'])u.setTexture('wm'+k,TT[k]||WHITE);for(const k of ['G','D','S','R','As','Co','N'])u.setTexture('wm'+k,S[k]||TT[k]||WHITE)}}
   getCustomCode(t){return t==='fragment'?{CUSTOM_FRAGMENT_DEFINITIONS:GL_DEF,CUSTOM_FRAGMENT_BEFORE_LIGHTS:GL_TRK+GL_DMG+GL_TER.replace(/WMNORM/g,DBG.includes('nonorm')?'//':'').replace('WMWET',DBG.includes('wet')?'surfaceAlbedo=vec3(wet,dep,wmv);':DBG.includes('spl')?'surfaceAlbedo=w.rgb;':DBG.includes('raws')?'surfaceAlbedo=wmTri(wmS,p,.5);':'')+GL_VC+GL_SNOW+(DBG.includes('nup')?'\nnormalW=vec3(0.,1.,0.);':''),CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS:GL_MR,CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:GL_EMB+GL_FC}:t==='vertex'?{CUSTOM_VERTEX_DEFINITIONS:'#if defined(WM_TRK)||defined(WM_DMG)\nattribute vec3 wmOdo;varying vec3 vOdo;varying vec3 vLoc;\n#endif\n',CUSTOM_VERTEX_MAIN_END:'#if defined(WM_TRK)||defined(WM_DMG)\nvOdo=wmOdo;vLoc=positionUpdated;\n#endif\n'}:null}
@@ -7585,7 +7596,7 @@ function bldFx(dt){const D=TEXR_SH&&TEXR_SH.data;const tN=performance.now()*.001
 // Federation: heavy industry, so coal smoke, molten crucibles, welding. Concord: energy, so turning light rings, arcs, pale vapour.
 const NFA=new Map();let RINGB=null,RINGM=null;
 const NFTEAL=[.3,1,.82];
-function nfPlume(X,Y,Z,c,s0,s1,l0,l1,up){fxs('smoke',X+rr(-.05,.05),Y,Z+rr(-.05,.05),{life:rr(l0,l1),s0:s0*rr(.85,1.15),s1:s1*rr(.85,1.2),c,v:[rr(.05,.16),up*rr(.85,1.15),rr(-.04,.06)],dr:.25,rot:rr(0,6.28),spin:rr(-.18,.18),ease:1,fin:.07,fout:.6,cs:Math.floor(rr(0,4)),cn:.01})}
+function nfPlume(X,Y,Z,c,s0,s1,l0,l1,up){if(FXKEEP<1&&Math.random()>.7)return;fxs('smoke',X+rr(-.05,.05),Y,Z+rr(-.05,.05),{keep:1,life:rr(l0,l1),s0:s0*rr(.85,1.15),s1:s1*rr(.85,1.2),c,v:[rr(.05,.16),up*rr(.85,1.15),rr(-.04,.06)],dr:.25,rot:rr(0,6.28),spin:rr(-.18,.18),ease:1,fin:.07,fout:.6,cs:Math.floor(rr(0,4)),cn:.01})}
 function nfWeld(X,Y,Z,c){fxs('glow',X,Y,Z,{life:.12,s0:rr(.28,.5),s1:.2,c:[c[0],c[1],c[2],.95],fin:.02,fout:.6});for(let j=0;j<4;j++)fxs('spark',X,Y,Z,{life:rr(.3,.6),s0:.035,s1:.02,c:[1,.85,.5,1],v:[rr(-.7,.7),rr(.3,1.1),rr(-.7,.7)],g:3,dr:.3,fin:.02,fout:.5})}
 function nfArc(a,b,c){for(let i=0;i<=8;i++){const f=i/8,w=Math.sin(f*3.14)*.09;fxs('spark',a[0]+(b[0]-a[0])*f+rr(-w,w),a[1]+(b[1]-a[1])*f+rr(-w,w),a[2]+(b[2]-a[2])*f+rr(-w,w),{life:.14,s0:.07,s1:.04,c:[c[0],c[1],c[2],1],v:[0,0,0],g:0,fin:.01,fout:.5})}}
 const nfDot=(X,Y,Z,s,c,a,l)=>fxs('glow',X,Y,Z,{life:l||.3,s0:s,s1:s*.8,c:[c[0],c[1],c[2],a],fin:.05,fout:.6});
