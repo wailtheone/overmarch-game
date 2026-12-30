@@ -528,10 +528,10 @@ function medUpdate(u,dt){u.ht2=(u.ht2||0)-dt;if(u.ht2<=0){u.ht2=.5;let best=null
   else if(u.cmd==='idle'&&!u.path.length&&!u.hold){let far=null,fd=6*T;for(const o of units)if(o.team===u.team&&INF.has(o.type)&&o!==u&&o.hp<o.max*.8){const d=dist(u.x,u.y,o.x,o.y);if(d<fd){fd=d;far=o}}if(far&&fd>2.5*T)orderMove(u,far.x,far.y,'move')}}
  if(u.path.length)step(u,dt);else if(u.cmd==='move'||u.cmd==='retreat')u.cmd='idle'}
 // ---------- MCV deploy (rebuild a Command HQ anywhere you can drive) ----------
-function mcvSpot(u){const cx=Math.round(u.x/T-1.5),cy=Math.round(u.y/T-1.5);
- for(let r=0;r<=3;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const x=cx+dx,y=cy+dy;let ok=true;
-  for(let j=y;j<y+3&&ok;j++)for(let i=x;i<x+3&&ok;i++){if(!inb(i,j)||terr[ti(i,j)]>=2||occ[ti(i,j)])ok=false}if(ok)return[x,y]}return null}
-function deployMCV(u){const s=mcvSpot(u);if(!s){if(u.team===0)toast('No room to deploy here: find 3×3 open ground',1);return false}
+function mcvSpot(u){const cx=Math.round(u.x/T-2.5),cy=Math.round(u.y/T-2.5);
+ for(let r=0;r<=5;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const x=cx+dx,y=cy+dy;let ok=true;
+  for(let j=y;j<y+5&&ok;j++)for(let i=x;i<x+5&&ok;i++){if(!inb(i,j)||terr[ti(i,j)]>=2||occ[ti(i,j)]||ore[ti(i,j)])ok=false}if(ok)return[x,y]}return null}
+function deployMCV(u){const s=mcvSpot(u);if(!s){if(u.team===0)toast('No room to deploy here: find 5×5 open ground',1);return false}
  removeUnit(u);const b=mkBld('cy',u.team,s[0],s[1],1);explode(b.x,b.y,10);if(u.team===0){sel=[];selB=b;toast('Command HQ deployed');snd('ready');buildPanel();updPanel()}return true}
 function rebuildHQ(){if(has(0,'cy')){toast('You already have a Command HQ',1);return}if(G.cred<HQ_COST){toast('Rebuilding the HQ needs $'+HQ_COST,1);return}startPlace('cy');placing.rebuild=true;toast('Choose a spot to rebuild your Command HQ ($'+HQ_COST+')')}
 const HQ_COST=3000;
@@ -1058,7 +1058,7 @@ let AIB=AIB0;
 function aiInit(){AI={cred:1500,cons:null,next:DIFF[diff].first,waves:0,defT:0,think:0,rally:aiRally(),tier:1,strike:DIFF[diff].strike+60,tierWait:0};
  for(const [t,x,y] of AIB.slice(0,9))mkBld(t,AT,x,y);
  for(const t of DIFF[diff].start){const s=nearestFree(AX-3,AY-3);const u=mkUnit(t,AT,s[0]*T+T/2,s[1]*T+T/2);aiNewUnit(u)}}
-function aiNewUnit(u){if(isNav(u)){aiNavHunt(u);return}if(u.type==='mcv'){orderMove(u,(AX+1.5)*T,(AY+1.5)*T,'move');u.aiDeploy=1;return}const r=AI.rally;const p=nearestFree(Math.floor(r[0]/T)+Math.floor(R()*5-2),Math.floor(r[1]/T)+Math.floor(R()*5-2));if(p)orderMove(u,p[0]*T+T/2,p[1]*T+T/2,'amove')}
+function aiNewUnit(u){if(isNav(u)){aiNavHunt(u);return}if(u.type==='mcv'){orderMove(u,(AX+2.5)*T,(AY+2.5)*T,'move');u.aiDeploy=1;return}const r=AI.rally;const p=nearestFree(Math.floor(r[0]/T)+Math.floor(R()*5-2),Math.floor(r[1]/T)+Math.floor(R()*5-2));if(p)orderMove(u,p[0]*T+T/2,p[1]*T+T/2,'amove')}
 function ai(dt){
  AI.think-=dt;AI.defT-=dt;AI.strike-=dt;if(AI.think>0)return;AI.think=1;const D=DIFF[diff];
  const cy=blds.find(b=>b.team===AT&&b.type==='cy');
@@ -1851,7 +1851,7 @@ function buildRealModels(){for(const t of [0,1]){
    for(let i=0;i<5;i++)BF(m,.02,.13+i*.025,-.16,.04,.145+i*.025,.16,RC.metal);MOD['hqRad'+t]=F32(m)}
   MOD['mbt'+t]=realMBT(t);MOD['mbtT'+t]=realMBTT(t);MOD['light'+t]=realLight(t);MOD['lightT'+t]=realLightT(t);MOD['harv'+t]=realHarv(t);MOD['heli'+t]=realGunship(t);MOD['dd'+t]=realDD(t);MOD['pt'+t]=realPT(t)}
  Object.assign(ANCH,{cy:[.42,.75,1.25],pow:[1.82,.59,1.2],ref:[2.25,1.5,.3],bar:[1.3,.66,.7],fac:[2.75,.7,.3],heli:[1.7,.4,.15],drone:[1.6,.07,.6],air:[.32,.6,.45]});
- Object.assign(BD.cy,{ht:2.0});BD.ref.ht=1.45;BD.fac.ht=1.4;BD.bar.ht=1.1;BD.pow.ht=1.3;BD.air.ht=1.6;BD.navy.ht=1.3;BD.drone.ht=1.15;BD.heli.ht=.45}
+ Object.assign(BD.cy,{ht:3.35});BD.ref.ht=1.45;BD.fac.ht=1.4;BD.bar.ht=1.1;BD.pow.ht=1.3;BD.air.ht=1.6;BD.navy.ht=1.3;BD.drone.ht=1.15;BD.heli.ht=.45}
 // ---------------- trees & bushes ----------------
 const TRK={bark:hexc('#4a3a2a'),barkL:hexc('#6b5640')};
 function shadeC(c,ny,k=1){const f=.84+.24*ny;return[c[0]*f*k,c[1]*f*k,c[2]*f*k]}
@@ -3852,7 +3852,7 @@ const LAYOUTS={1:{w:120,h:88,b:[[12.5,51.5],[107.5,51.5]]},2:{w:150,h:112,b:[[14
  3:{w:164,h:124,b:[[14.5,92.5],[149.5,92.5],[14.5,30.5],[149.5,30.5]]},4:{w:184,h:136,b:[[14.5,100.5],[169.5,100.5],[14.5,34.5],[169.5,34.5],[92.5,30.5]]}};
 function setMapSize(w,h){MW=w;MH=h;N=w*h;WW=w*T;WH=h*T;gS=new Float32Array(N);from=new Int32Array(N);stp=new Uint32Array(N);cls=new Uint32Array(N);fogData=new Uint8Array(N);viewBox={x0:0,y0:0,x1:WW,y1:WH}}
 function layoutNow(){return typeof CITY_ON!=='undefined'&&CITY_ON?{w:DOHA.w,h:DOHA.h,b:DOHA.l[OPP].map(i=>DOHA.b[i])}:LAYOUTS[OPP]}
-function applyLayout(){const L=layoutNow();NT=OPP+1;setMapSize(L.w,L.h);BASES=L.b.map(p=>p.slice());BASE_TILE=BASES.map(([x,y])=>[Math.round(x-1.5),Math.round(y-1.5)]);TREE_D=OPP>1?1:0}
+function applyLayout(){const L=layoutNow();NT=OPP+1;setMapSize(L.w,L.h);BASES=L.b.map(p=>p.slice());BASE_TILE=BASES.map(([x,y])=>[Math.round(x-2.5),Math.round(y-2.5)]);TREE_D=OPP>1?1:0}
 // ---------------- generator for 3–5 player maps ----------------
 const _genMap1=genMap;
 genMap=function(){if(CITY_ON)return genDoha();if(OPP===1||MW===120){_genMap1();SEAID=new Uint8Array(N);for(let i=0;i<N;i++)SEAID[i]=SEA[i]?1:0;return}genMapN()};
@@ -3907,9 +3907,9 @@ function ensureTeamModels(){let made=false;const rc=hexc(COL[1].m),[rh,rs,rl]=rg
    MOD[kt]=o;made=true}}
  if(made)MODL=null}
 // ---------------- one AI brain per opponent ----------------
-const AIB_OFF=AIB0.map(([t,x,y,tr])=>[t,x-BASE_TILE[1][0],y-BASE_TILE[1][1],tr]);
+const AIB_OFF=AIB0.map(([t,x,y,tr])=>{const f=v=>v>2?v+2:v;return[t,f(x-BASE_TILE[1][0]),f(y-BASE_TILE[1][1]),tr]});
 // the AI base plan is drawn for an east-side base with the sea to the south; mirror it for other sides
-function aiPos(type,dx,dy){const d=BD[type]||{w:1,h:1};return[AI.hx>0?AX+dx:AX-dx-d.w+3,AI.vy>0?AY+dy:AY-dy-d.h+3]}
+function aiPos(type,dx,dy){const d=BD[type]||{w:1,h:1};return[AI.hx>0?AX+dx:AX-dx-d.w+5,AI.vy>0?AY+dy:AY-dy-d.h+5]}
 function aiRally(){const p=aiPos('flak',-8,1);return[p[0]*T,p[1]*T]}
 var WM_HUM=window.WM_HUM={};const HUM=t=>!!(window.WM_HUM&&window.WM_HUM[t]);
 function aiCtx(k){AT=k;AI=AIS[k];AX=AI.ax;AY=AI.ay;AIB=AI.B}
@@ -3920,7 +3920,7 @@ aiInit=function(){AIS=[];for(let k=1;k<NT;k++){AT=k;AX=BASE_TILE[k][0];AY=BASE_T
  aiCtx(1)};
 const _ai1=ai;
 ai=function(dt){for(let k=1;k<NT;k++){if(!AIS[k]||AIS[k].dead||HUM(k))continue;aiCtx(k);_ai1(dt)}if(AIS[1])aiCtx(1)};
-function aiTargetsPlayer(){if(OPP===1||ALLY)return true;let best=null,bd=1e9;const cx=(AX+1.5)*T,cy=(AY+1.5)*T;for(const b of blds)if(isFoe(AT,b.team)&&b.type!=='wall'){const d=dist(cx,cy,b.x,b.y);if(d<bd){bd=d;best=b}}return!!best&&best.team===0}
+function aiTargetsPlayer(){if(OPP===1||ALLY)return true;let best=null,bd=1e9;const cx=(AX+2.5)*T,cy=(AY+2.5)*T;for(const b of blds)if(isFoe(AT,b.team)&&b.type!=='wall'){const d=dist(cx,cy,b.x,b.y);if(d<bd){bd=d;best=b}}return!!best&&best.team===0}
 // ---------------- victory / defeat with several opponents ----------------
 function teamAlive(k){return blds.some(b=>b.team===k&&b.type!=='wall')||units.some(u=>u.team===k&&u.type==='mcv')}
 function checkEndN(){if(!running)return;
@@ -5597,7 +5597,7 @@ window.__WM&&(window.__WM.is2D=()=>IS2D);
 
 // ===== Milestone 1: Quick Battle (Desert Frontier), HQ radar, base roads, track animation,
 //       camera reset, Settings & diagnostics, fallback reason/retry, WebGL context-loss recovery =====
-var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.30-M18T',QB_ON=false,WM_2D_REASON='';
+var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.30-M19T',QB_ON=false,WM_2D_REASON='';
 const QB_SEED=40812;   // fixed map seed: every Quick Battle uses the same Desert Frontier map
 (function(){
 // ---------- deterministic map for Quick Battle ----------
@@ -5890,6 +5890,8 @@ BD.ref.w=4;BD.ref.h=4;
 BD.pow.w=3;BD.pow.h=3;
 // --- barracks: 3x3, in scale with the factory and the other main buildings
 BD.bar.w=3;BD.bar.h=3;
+// --- headquarters: 5x5, the most important building of the base
+BD.cy.w=5;BD.cy.h=5;BD.cy.sight=9;const HQK=5/3;window.WM_HQK=HQK;function hqBig(k,q){if(q&&!q.big&&(k==='cy'||k==='cy_fed'||k==='cy_con')){q.big=1;for(const p of [q.base,q.low])if(p&&p.lo){p.lo=p.lo.map(v=>v*HQK);p.sc=p.sc.map(v=>v*HQK)}}return q}
 // --- naval yard 4x4 and ships at a believable size next to tanks and helicopters ---
 BD.navy.w=4;BD.navy.h=4;
 const SHIP_R={pt:20,dd:32,bb:42,cv:46,cr:38,ffg:27,sub:26};
@@ -6058,7 +6060,7 @@ var WM_WANT_BAB=(function(){try{if(typeof WebGL2RenderingContext==='undefined')r
  if(q==='babylon')return true;if(q==='classic'||q==='webgpu'||q==='split')return false;const g=localStorage.getItem('wm_gfx');if(g==='full'||g==='split')return false;
  return localStorage.getItem('wm_rend')!=='classic'}catch(e){return true}})();
 // units, soldiers and the small nation defences are small on screen: their 1024 textures are plenty (and keep the download smaller)
-function wmHQL(b){const n=typeof natOf==='function'?natOf(b.team):'van';return n==='fed'&&window.HQF5?[1.501,2.375,1.211]:n!=='fed'&&n!=='con'&&window.HQ5?[1.46,3.065,.64]:[1.95,2.5,.7]}
+function wmHQL(b){const n=typeof natOf==='function'?natOf(b.team):'van';return(n==='fed'&&window.HQF5?[1.501,2.375,1.211]:n!=='fed'&&n!=='con'&&window.HQ5?[1.46,3.065,.64]:[1.95,2.5,.7]).map(v=>v*HQK)}
 function wmTexSz(u){return typeof u==='string'?u.replace(/assets\/tex\/cy_(?:o_)?(b|n|mr)(?=[\d.])/,(m,q)=>window.HQ5?'assets/tex/cy_van5_'+q:m).replace(/assets\/tex\/cy_fed_(?:o_)?(b|n|mr)(?=[\d.])/,(m,q)=>window.HQF5?'assets/tex/cy_fed5_'+q:m).replace(/assets\/tex\/(pat|cannon|flak|drone|dep)_(fed|con)_(o_mr|n)(?=\.)/,(m,k,c,q)=>c==='con'&&k!=='drone'&&k!=='dep'?m:'assets/tex/'+k+'_'+q).replace(/assets\/tex\/(?:(pat|cannon|flak|drone|dep)_fed|(drone|dep)_con|(pat|dep))_b(?=\d)/,(m,a,b,c)=>'assets/tex/'+(a?a+'_fed4':b?b+'_con4':c+'_van4')+'_b').replace(/assets\/tex\/u_(light|mbt|art|aav|mcv|heli)_fed_b(?=\d)/,'assets/tex/u_$1_fed4_b').replace(/assets\/tex\/(pow|ref|bar|fac|rad|air|navy|hpad|tur|sam|cannon|flak|pat|sw)_con_(?:o_)?(b|mr)(?=[\d.])/,'assets/tex/$1_con3_$2').replace(/(assets\/tex\/u_(?:mbt|light|aav|art|harv|mcv|heli|pt|dd|sub)_con)_(?=b|n|o_mr)/,'$12_').replace(/(assets\/tex\/u_(?:drone|jet|ftr))_(?:con|fed)_(?=n|o_mr)/,'$1_').replace(/(assets\/tex\/(?:cy_con))_(?=b|n|mr)/,'$12_').replace(/(assets\/tex\/(?:u_|s_)[^/]*|assets\/tex\/(?:tur|sam|flak|pat|cannon)_(?:con|fed))_b2048\.jpg/,'$1_b1024.jpg'):u}
 function wmLazySrc(img,src){if(!img)return;src=wmTexSz(src);if(WM_WANT_BAB)img.dataset.src=src;else img.src=src}
 function wmWake(im){if(!im)return;for(const k of ['b','mr']){const i=im[k];if(i&&!i.getAttribute('src')&&i.dataset.src)i.src=i.dataset.src}}
@@ -6084,7 +6086,7 @@ window.WM_PEEK=(o,p)=>{const d=Object.getOwnPropertyDescriptor(o,p);return d?d.g
 // Some guns were modelled a little off their turning point: [ring centre x, z, gun body centre x, z] measured from the models
 const HEADFIX={tur:[.497,.508,-.107,.004],flak:[.426,.5,-.078,-.006],cannon:[1.211,.999,.056,.008],sam:[.5,.5,.03,-.01],tur_con:[.58,.504,-.083,0],flak_con:[.552,.5,-.046,0],tur_fed:[.52,.496,-.03,.001]};
 const headMnt=(k,m)=>m&&HEADFIX[k]?[HEADFIX[k][0],m[1],HEADFIX[k][1]]:m,headDec=k=>r=>{const a=decUV(r),h=HEADFIX[k];if(h)for(let i=0;i<a.length;i+=10){a[i]-=h[2];a[i+2]-=h[3]}return a};
-const M={};for(const k in GLB_TEX){const r=GLB_TEX[k];M[k]={mr:r.mr,mount:headMnt(k,r.mount)};if(r.base)lz(M[k],'base',decUV,r.base);if(r.head)lz(M[k],'head',headDec(k),r.head);if(r.low)M[k].low=decCol(r.low)}
+const M={};for(const k in GLB_TEX){const r=hqBig(k,GLB_TEX[k]);M[k]={mr:r.mr,mount:headMnt(k,r.mount)};if(r.base)lz(M[k],'base',decUV,r.base);if(r.head)lz(M[k],'head',headDec(k),r.head);if(r.low)M[k].low=decCol(r.low)}
 // HQ roof height under the dish (back-right corner of the HQ footprint)
 // the HQ dish sits on the roof: find a flat roof cell near the back-right corner of the HQ model (12x12 height grid over the 3x3 footprint)
 let DISHY=1.02,DISHX=2.55,DISHZ=.5;if(M.cy&&M.cy.base){const G=12,hm=new Float32Array(G*G),b=M.cy.base;for(let i=0;i<b.length;i+=10){const gx=Math.floor(b[i]/3*G),gz=Math.floor(b[i+2]/3*G);if(gx<0||gz<0||gx>=G||gz>=G)continue;const k=gz*G+gx;if(b[i+1]>hm[k])hm[k]=b[i+1]}
@@ -6233,7 +6235,7 @@ cv.addEventListener('webglcontextrestored',()=>{G=null;lastBst=null},false);
 // model data for the Babylon.js renderer (p_bab.js)
 TEXR_SH.data={M,UM,TS,DISHY,TCU,TC,UTY,keyOf};
 // nation / mission models arrive later in their own file (assets/data/glbnat.js) and are decoded only when a game needs them
-TEXR_SH.addPack=function(TX,UX){for(const k in TX||{}){const r=TX[k];M[k]={mr:r.mr,mount:headMnt(k,r.mount)};if(r.base)lz(M[k],'base',decUV,r.base);if(r.head)lz(M[k],'head',headDec(k),r.head);if(r.low)M[k].low=decCol(r.low);
+TEXR_SH.addPack=function(TX,UX){for(const k in TX||{}){const r=hqBig(k,TX[k]);M[k]={mr:r.mr,mount:headMnt(k,r.mount)};if(r.base)lz(M[k],'base',decUV,r.base);if(r.head)lz(M[k],'head',headDec(k),r.head);if(r.low)M[k].low=decCol(r.low);
   IMG[k]={b:new Image(),mr:r.mr?new Image():null};wmLazySrc(IMG[k].b,'assets/tex/'+k+'_b'+TS+'.jpg');wmLazySrc(IMG[k].mr,'assets/tex/'+k+'_mr.jpg')}
  for(const k in UX||{}){const r=UX[k],o={mr:r.mr,mount:r.mount||0,rotP:r.rotP,rotT:r.rotT,hi:{},lo:{},icon:{}};for(const q in r.hi)lz(o.hi,q,decUV,r.hi[q]);for(const q in r.lo)lz(o.lo,q,decUV,r.lo[q]);for(const q in r.icon)lz(o.icon,q,decCol,r.icon[q]);UM[k]=o;
   const ik='u_'+k;IMG[ik]={b:new Image(),mr:r.mr?new Image():null};wmLazySrc(IMG[ik].b,'assets/tex/'+ik+'_b'+TS+'.jpg');wmLazySrc(IMG[ik].mr,'assets/tex/'+ik+'_mr.jpg')}}
@@ -7620,17 +7622,17 @@ function lvlMat(n){if(LVMT[n])return LVMT[n];const m=pbr('m_lvl_'+n,{env:.9}),T=
  const p=PLG(m);p.gfx=[1.,.6,.22,2];p.gfxT=o;p.team=[.5,.5,.5,0];p.tint=[0,0,0,0];p.set({team:1,dmg:1,orm:1});return LVMT[n]=m}
 const lvlNat=t=>{const n=typeof natOf==='function'?natOf(t):'van';return n==='mer'?'fed':n};
 function lvlKey(b){const n=lvlNat(b.team),k=n+'|'+b.type;return LVK&&LVK.K[k]&&!(k==='van|cy'&&window.HQ5||k==='fed|cy'&&window.HQF5)?k:null}
-function lvlPut(k,lv,b,sy,dm,team){const g=lvlMesh(k,lv,cam.dist>13);if(!g)return;LVX.set([1,0,0,0,0,sy,0,0,0,0,1,0,b.tx,0,b.ty,1]);put(group('b|lv|'+k+lv+(cam.dist>13?'f':''),g,lvlMat(k.slice(0,3))),LVX,dm)}
+function lvlPut(k,lv,b,sy,dm,team){const g=lvlMesh(k,lv,cam.dist>13);if(!g)return;{const q=b.type==='cy'?HQK:1;LVX.set([q,0,0,0,0,sy*q,0,0,0,0,q,0,b.tx,0,b.ty,1])}put(group('b|lv|'+k+lv+(cam.dist>13?'f':''),g,lvlMat(k.slice(0,3))),LVX,dm)}
 // new parts rise when a level is reached (the game's own scaffolding stands around the building while an upgrade runs)
 // the HQ flag hangs on a real pole (the Vanguard model has its own)
 const FPY={get fed(){return window.HQF5?.03:1},con:1.05,van:window.HQ5?.905:0};let FPG=null,FPM=null;
 function lvlPole(b){const n=lvlNat(b.team),y=FPY[n];if(!y||!TEXR_SH.data.M[n==='van'?'cy':'cy_'+n])return;if(!FPG){const c=[BABYLON.MeshBuilder.CreateCylinder('fp0',{height:1,diameterTop:.022,diameterBottom:.034,tessellation:8},scene),BABYLON.MeshBuilder.CreateSphere('fp1',{diameter:.05,segments:4},scene)];c[0].position.y=.5;c[1].position.y=1;FPG=BABYLON.Mesh.MergeMeshes(c,true);FPG.setEnabled(false);FPG.isPickable=false;FPM=pbr('m_fpole',{metal:.55,rough:.45,env:.9});FPM.albedoColor=new BABYLON.Color3(.36,.36,.35)}
- LVX.set([1,0,0,0,0,2.47-y,0,0,0,0,1,0,b.tx+.93,y,b.ty+2.12,1]);LVD[0]=0;LVD[1]=0;put(group('b|fpole',FPG,FPM),LVX,LVD)}
+ LVX.set([1.45,0,0,0,0,(2.47-y)*HQK,0,0,0,0,1.45,0,b.tx+.93*HQK,y*HQK,b.ty+2.12*HQK,1]);LVD[0]=0;LVD[1]=0;put(group('b|fpole',FPG,FPM),LVX,LVD)}
 function lvlDraw(b,t){if(b.type==='cy')lvlPole(b);if(b.type==='wall'||b.type==='sw')return;if(!LVL&&(b.lv>1||b.upg||G.time>25))lvlFetch();if(!LVK)return;
  let s=LVS.get(b.id);if(!s||s.b!==b){s={b,lv:b.lv,t0:-9};LVS.set(b.id,s);if(LVS.size>300)for(const [i,q] of LVS)if(q.b.hp<=0)LVS.delete(i)}if(b.lv!==s.lv){if(b.lv>s.lv)s.t0=t;s.lv=b.lv}
  const k=lvlKey(b),dm=bDmg(b);if(k&&b.lv>1){const f=Math.min(1,(t-s.t0)/1.5),e=1-Math.pow(1-f,3),h=LVK.K[k].h,lv=Math.min(b.lv,h.length+1);lvlPut(k,lv,b,f>=1?1:lv>2?h[0]/h[1]+(1-h[0]/h[1])*e:Math.max(.03,e),dm)}}
 // top of the building at its present level (health bar, stars and arrows stay above it)
-function lvlTop(b){const h=BD[b.type].ht;if(b.lv<2||b.type==='wall'||!LVK)return h;const k=lvlKey(b);if(!k)return h;const H=LVK.K[k].h;return Math.max(h,H[Math.min(b.lv,H.length+1)-2]*.86)}
+function lvlTop(b){const h=BD[b.type].ht;if(b.lv<2||b.type==='wall'||!LVK)return h;const k=lvlKey(b);if(!k)return h;const H=LVK.K[k].h;return Math.max(h,H[Math.min(b.lv,H.length+1)-2]*.86*(b.type==='cy'?HQK:1))}
 window.lvlTopOf=lvlTop;
 // dishes and flags move up with the building: [x,y,z,size]
 const LVDISH={get cy_fed(){return window.HQF5?null:[null,null,[1.24,1.74,1.62,.8],[1.34,2.70,1.27,1]]}};
@@ -7639,7 +7641,7 @@ const LVLT={'van|cy':[[[.57,2.84,.57]],[[.57,3.34,.57],[1.22,2.66,1.86]]],'fed|c
  'van|ref':[[],[[.80,2.64,.52],[.92,2.71,1.32]]],'fed|ref':[[],[[3.74,2.56,.98]]],'van|bar':[[],[[1.86,2.21,.66],[2.36,2.16,.62]]],'fed|bar':[[],[[1.40,2.83,.86]]],'van|fac':[[[.24,2.46,2.24]],[[.24,2.86,2.24]]],'fed|fac':[[[1.80,2.27,.24]],[[.78,2.63,.28],[1.70,2.64,.24]]],'con|pow':[[[2.72,1.41,.52]],[[1.77,2.31,1]]],'con|ref':[[[3.46,2.01,.46]],[]],'con|bar':[[],[[.92,2.01,.84]]],'con|fac':[[],[[.26,2.46,.62]]]};
 const LVSM={'fed|pow':[[[1.34,2.68,.70]],[[1.0,2.97,.70],[1.68,2.97,.70]]],'fed|ref':[[],[[3.62,2.57,.98]]],'fed|fac':[[[1.72,2.27,.24],[2.10,2.15,.24]],[[1.62,2.64,.24],[1.94,2.52,.24],[2.26,2.64,.24],[2.56,2.52,.24]]],'van|fac':[[[2.78,1.77,.42],[2.78,1.77,.82]],[[2.78,2.12,.42],[2.78,2.12,.82]]],'van|pow':[[],[[1.68,1.57,.62],[1.96,1.57,.62]]],'con|fac':[[[.36,1.87,.22]],[[.36,1.87,.22],[.90,1.87,.22]]]};
 const LVFL={'van|ref':[3.36,2.94,.52],'con|ref':[3.46,2.90,.46]};
-function lvlFx(dt,t){if(!LVK)return;for(const b of blds){if(b.lv<2||b.hp<=0||!visTo(0,b)||!inViewP(b.x,b.y,90))continue;const k=lvlKey(b);if(!k)continue;const a=(LVF.get(b.id)||0)+dt;if(a<.15){LVF.set(b.id,a);continue}LVF.set(b.id,0);const i=Math.min(b.lv,3)-2,x=b.tx,z=b.ty,L=LVLT[k],M=LVSM[k],F=LVFL[k];
+function lvlFx(dt,t){if(!LVK)return;for(const b of blds){if(b.lv<2||b.hp<=0||!visTo(0,b)||!inViewP(b.x,b.y,90))continue;const k=lvlKey(b);if(!k)continue;const a=(LVF.get(b.id)||0)+dt;if(a<.15){LVF.set(b.id,a);continue}LVF.set(b.id,0);const i=Math.min(b.lv,3)-2,x=b.tx,z=b.ty,L=LVLT[k],M=LVSM[k],F=LVFL[k];if(b.type==='cy'&&L&&!L.big){L.big=1;for(const a of [L,M||[]])for(const p of a)for(const q of p)for(let j=0;j<3;j++)q[j]*=HQK}
   if(L&&L[i])for(let j=0;j<L[i].length;j++)if((t*.8+b.id*.37+j*.31)%1<.5){const q=L[i][j];nfDot(x+q[0],q[1],z+q[2],.15,[1,.16,.1],.9,.25)}
   if(M&&M[i]&&cam.dist<26)for(const q of M[i])if(Math.random()<.45)nfPlume(x+q[0],q[1],z+q[2],[.40,.385,.37,.34],.15,.85,2.2,3.3,.45);
   if(F&&b.lv>2){const f=.8+.2*Math.sin(t*9+b.id);nfDot(x+F[0],F[1],z+F[2],.30*f,[1,.6,.2],.6,.3);fxs('fire',x+F[0],F[1],z+F[2],{life:rr(.4,.65),s0:.13,s1:rr(.2,.3),c:[1,.8,.45,.9],v:[rr(.02,.1),rr(.35,.6),rr(-.04,.04)],dr:1,rot:rr(0,6.28),ease:1,fin:.03,fout:.35})}}}
@@ -7822,7 +7824,7 @@ function flagMesh(){const n=FU*FV,P=new Float32Array(n*3),N=new Float32Array(n*3
  const m=new BABYLON.Mesh('flag',scene);const vd=new BABYLON.VertexData();vd.positions=P;vd.normals=N;vd.uvs=UV;vd.indices=I;vd.applyToMesh(m,true);m.isPickable=false;m.alwaysSelectAsActiveMesh=true;m.receiveShadows=true;csm.addShadowCaster(m,false);return m}
 function flags(t){let i=0;for(const b of blds){if(b.type!=='cy'||b.hp<=0||!visTo(0,b))continue;if(b.born!==undefined&&b.born!==null&&t-b.born<1.4)continue;
   let it=FLG.pool[i];if(!it){it={m:flagMesh(),P:null,N:null};FLG.pool[i]=it}i++;const m=it.m;if(!m.isEnabled())m.setEnabled(true);m.material=flagMat(b.team);
-  const P=it.P||(it.P=new Float32Array(FU*FV*3)),N=it.N||(it.N=new Float32Array(FU*FV*3)),L=.62,Hh=.4,x0=b.tx+.935,y0=2.43,z0=b.ty+2.12,ph=b.id*1.7,T=performance.now()*.001;
+  const P=it.P||(it.P=new Float32Array(FU*FV*3)),N=it.N||(it.N=new Float32Array(FU*FV*3)),L=.62*1.5,Hh=.4*1.5,x0=b.tx+.935*HQK,y0=2.43*HQK,z0=b.ty+2.12*HQK,ph=b.id*1.7,T=performance.now()*.001;
   for(let v=0;v<FV;v++)for(let u=0;u<FU;u++){const U=u/(FU-1),V=v/(FV-1),k=(v*FU+u)*3,w=Math.sin(T*5.1-U*7.5+V*1.1+ph)*.045+Math.sin(T*3.3-U*4.2+ph)*.025+Math.sin(T*9.7-U*13+V*3)*.008;
    P[k]=x0+U*L*(1-.06*Math.abs(Math.sin(T*2.1+ph)));P[k+1]=y0-V*Hh-U*U*.05;P[k+2]=z0+w*U*1.25}
   for(let v=0;v<FV;v++)for(let u=0;u<FU;u++){const k=(v*FU+u)*3,ku=(v*FU+Math.min(FU-1,u+1))*3,kd=(v*FU+Math.max(0,u-1))*3,kv=(Math.min(FV-1,v+1)*FU+u)*3,kw=(Math.max(0,v-1)*FU+u)*3;
@@ -8235,7 +8237,7 @@ const NFX={
  fac_fed:(b,x,z,t)=>{if(Math.random()<.65)nfPlume(x+2.79,1.38,z+0.27,[.27,.26,.25,.5],.13,.75,2,3,.42);if(nfBeat(b,t,4.3,1.3)&&Math.random()<.6)nfWeld(x+1.91+.25*Math.sin(t*.6),0.57,z+2.08,[.75,.88,1])},
  bar_fed:(b,x,z,t)=>{const a=t*1.5+b.id;nfDot(x+1.50+Math.cos(a)*.24,1.48,z+0.96+Math.sin(a)*.24,.2,[1,.82,.5],.9,.22)},
  air_fed:(b,x,z,t)=>{const f=(t*.45+b.id*.3)%1;for(const q of [2.08,2.9])nfDot(x+.65+f*2.75,.14,z+q,.17,[1,.72,.3],.95,.45)},
- cy_con:(b,x,z,t)=>{if((t+b.id*.7)%1.6<.8)nfDot(x+MAST[0],MAST[1],z+MAST[2],.2,[1,.16,.1],.95,.25)},
+ cy_con:(b,x,z,t)=>{if((t+b.id*.7)%1.6<.8)nfDot(x+MAST[0]*HQK,MAST[1]*HQK,z+MAST[2]*HQK,.26,[1,.16,.1],.95,.25)},
  pow_con:(b,x,z,t)=>{const p=.5+.5*Math.sin(t*3+b.id);nfDot(x+1.77,1.7,z+1,.42+.22*p,NFTEAL,.55,.3);if(Math.random()<.45)nfPlume(x+1.77,1.74,z+1,[.66,.66,.65,.28],.2,.8,1.8,2.8,.5);
   if(nfBeat(b,t,2.3,.3)){const q=[[.72,1.38,.72],[.5,1.3,1.48],[.95,1.12,2.25]][Math.floor((t+b.id)/2.3)%3];nfArc([x+q[0],q[1],z+q[2]],[x+1.3,1.3,z+1.1],[.55,1,.92])}},
  ref_con:(b,x,z,t)=>{for(const q of [1.83,2.72]){if(Math.random()<.7)nfPlume(x+q,2.62,z+.93,[.55,.54,.52,.4],.16,.9,2.2,3.4,.48);nfDot(x+q,2.62,z+.93,.24+.08*Math.sin(t*4+q),NFTEAL,.5,.3)}
@@ -8246,7 +8248,7 @@ const NFX={
 function nfTick(dt,t,D){if(!D)return;try{lvlFx(dt,t)}catch(e){if(!window.__lf){window.__lf=1;console.warn('[levels] effects',e)}}for(const b of blds){const F=NFX[D.keyOf(b)];if(!F||b.hp<=0||!visTo(0,b)||!inViewP(b.x,b.y,90))continue;if(b.born!==undefined&&b.born!==null&&BFT-b.born<1.4)continue;
   const a=(NFA.get(b.id)||0)+dt;if(a<.14){NFA.set(b.id,a);continue}NFA.set(b.id,0);F(b,b.tx,b.ty,t)}}
 // turning parts: Federation dishes, Concord light rings ([x,y,z], radius, spin speed, tilt)
-const NDISH={cy:window.HQ5?[1.73,2.335,.93,.62]:undefined,get cy_fed(){return window.HQF5?[2.22,1.10,1.36,.55]:[1.22,1.44,1.5,1]},air_fed:[2.97,1.64,.72,.55]};
+const NDISH={cy:window.HQ5?[1.73,2.335,.93,.62].map(v=>v*HQK):undefined,get cy_fed(){return (window.HQF5?[2.22,1.10,1.36,.55]:[1.22,1.44,1.5,1]).map(v=>v*HQK)},air_fed:[2.97,1.64,.72,.55]};
 const NRING={};
 function nfRing(){if(RINGB)return RINGB;const L=[];for(let k=0;k<3;k++){const p=[];for(let i=0;i<=16;i++){const a=(k+i/16*.74)*2.0944;p.push(new BABYLON.Vector3(Math.cos(a),0,Math.sin(a)))}L.push(BABYLON.MeshBuilder.CreateTube('nr'+k,{path:p,radius:.017,tessellation:6,cap:BABYLON.Mesh.CAP_ALL},scene))}
  RINGB=BABYLON.Mesh.MergeMeshes(L,true);RINGB.setEnabled(false);RINGB.isPickable=false;RINGM=new BABYLON.StandardMaterial('natRing',scene);RINGM.disableLighting=true;RINGM.emissiveColor=new BABYLON.Color3(.24,.8,.68);return RINGB}
@@ -8966,7 +8968,7 @@ function demoStart(){
   const place=(t,ox,oy)=>{for(let r=0;r<7;r++)for(const [a,b] of [[0,0],[r,0],[-r,0],[0,r],[0,-r],[r,r],[-r,-r],[r,-r],[-r,r]])if(canPlace(0,t,hq.tx+ox+a,hq.ty+oy+b))return mkBld(t,0,hq.tx+ox+a,hq.ty+oy+b);return null};
   for(const [t,ox,oy] of [['pow',-5,0],['ref',5,-2],['fac',1,5],['bar',-4,5],['sam',-2,-4],['tur',Math.round(dx*6)-1,Math.round(dy*6)],['tur',Math.round(dx*6)+2,Math.round(dy*6)+2],['rad',6,4]])try{place(t,ox,oy)}catch(e){}
   for(const b of blds)b.born=-9;
-  const cl=(x,y)=>[Math.max(4,Math.min(MW-5,x)),Math.max(4,Math.min(MH-5,y))];D.c=cl(hq.tx+1.5+dx*10,hq.ty+1.5+dy*10);D.sp[0]=cl(hq.tx+1.5+dx*5,hq.ty+1.5+dy*5);D.sp[1]=cl(hq.tx+1.5+dx*17,hq.ty+1.5+dy*17);
+  const cl=(x,y)=>[Math.max(4,Math.min(MW-5,x)),Math.max(4,Math.min(MH-5,y))];D.c=cl(hq.tx+2.5+dx*10,hq.ty+2.5+dy*10);D.sp[0]=cl(hq.tx+2.5+dx*5,hq.ty+2.5+dy*5);D.sp[1]=cl(hq.tx+2.5+dx*17,hq.ty+2.5+dy*17);
   D.sea[0]=seaSpot(D.c[0],D.c[1],22,null);D.sea[1]=D.sea[0]?seaSpot(D.c[0],D.c[1],26,D.sea[0]):null;
   units=units.filter(u=>u.type==='harv');reinforce();reinforce();D.t0=performance.now();D.nextR=0}catch(e){console.error('demo scene',e)}
  hideHUD();ovEl.hidden=false;try{resize()}catch(e){}return true}
@@ -10593,7 +10595,7 @@ const HOLD=()=>{S.hold=performance.now()+700};
  if(p.rebuild&&G.cred<HQ_COST){toast('Need $'+HQ_COST,1);return}send({c:'pl',p:{type:p.type,gx:p.gx,gy:p.gy,ori:p.ori,len:p.len||1,rb:p.rebuild?1:0}});if(!p.rebuild){const q=Q[0].build;q.items.shift();q.ready=false;q.prog=0}cancelPlace();HOLD();try{snd('ready')}catch(e){}updPanel()}}
 {const _c=doUpgrade;doUpgrade=function(){if(!isCli())return _c.apply(this,arguments);const b=selB;if(!b||b.team!==0)return;const w=canUpgrade(b);if(w!=='ok'){if(w)toast(w,1);return}send({c:'up',i:b.id})}}
 {const _c=doSell;doSell=function(){if(!isCli())return _c.apply(this,arguments);if(!selB||selB.team!==0||selB.type==='cy')return;send({c:'se',i:selB.id});selB=null;updPanel()}}
-{const _c=deployMCV;deployMCV=function(u){if(!isCli())return _c.apply(this,arguments);if(!mcvSpot(u)){toast('No room to deploy here: find 3×3 open ground',1);return false}send({c:'dep',i:u.id});return true}}
+{const _c=deployMCV;deployMCV=function(u){if(!isCli())return _c.apply(this,arguments);if(!mcvSpot(u)){toast('No room to deploy here: find 5×5 open ground',1);return false}send({c:'dep',i:u.id});return true}}
 {const _c=launchStrike;launchStrike=function(t,x,y){if(!isCli())return _c.apply(this,arguments);send({c:'st',x:Math.round(x),y:Math.round(y)});return true}}
 {const _c=usePower;usePower=function(t,i,x,y){if(!isCli())return _c.apply(this,arguments);if(t||S.spec||pwState(i).s!=='ready')return false;send({c:'doc',d:PDOC});send({c:'pw',i,x:Math.round(x||0),y:Math.round(y||0)});return true}}
 window.WM_SWCLI=(x,y)=>{if(!isCli())return false;send({c:'sw',x:Math.round(x),y:Math.round(y)});toast('Superweapon launched',1);return true};
@@ -10930,7 +10932,7 @@ function apply(D,bin){const U=new Map(),B=new Map(),GG=D.gh.map(g=>Object.assign
  OILS.forEach((o,i)=>{const s=D.oi[i];if(s){o.team=s[2];o.cap=s[3];o.by=s[4];o.ph=s[5]}});
  CITY.forEach((c,i)=>{const s=D.ci[i];if(s){c.st=s[0];c.hp=s[1];c.team=s[2];c.occ=s[3].slice()}});
  units=D.u.map(s=>{const u=U.get(s.id),p=s.$p||[],q=s.$q||0;decO(s,u);delete u.$p;delete u.$q;u.path=[];for(let i=0;i<p.length;i+=2)u.path.push({x:p[i],y:p[i+1]});if(q&1)u._aq=u.wq;if(q&2)u._arq=u.wq;return u});
- blds=D.b.map(s=>decO(s,B.get(s.id)));proj=[];fx=[];nextId=D.nid;
+ blds=D.b.map(s=>decO(s,B.get(s.id)));for(const b of blds)if(b.type==='cy'&&b.w===3){b.tx=Math.max(0,Math.min(MW-5,b.tx-1));b.ty=Math.max(0,Math.min(MH-5,b.ty-1));b.w=b.h=5;b.x=(b.tx+2.5)*T;b.y=(b.ty+2.5)*T;for(let y=b.ty;y<b.ty+5;y++)for(let x=b.tx;x<b.tx+5;x++)if(!occ[ti(x,y)])occ[ti(x,y)]=b.id}proj=[];fx=[];nextId=D.nid;
  AIS=D.A.map((s,i)=>s?decO(s,A[i]):A[i]);Q=dec(D.Q);
  const tp=G.tpause,g=decO(D.G,{});for(const k of Object.keys(G))if(!SKG.has(k))delete G[k];Object.assign(G,g);G.tpause=tp;G.fogT=0;G.targeting=null;G.aim=null;G.ptgt=null;G.paim=null;G.amove=false;
  PW.cd=D.PW.cd.slice();PW.tmp=dec(D.PW.tmp);PW.ev=dec(D.PW.ev);if(DOCS[D.doc])PDOC=D.doc;PCUR={...PCUR,...D.cur};window.WM_KT=dec(D.kt);if(window.WM_CARSET)WM_CARSET(D.perk,G.cred);
