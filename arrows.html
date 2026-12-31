@@ -5598,7 +5598,7 @@ window.__WM&&(window.__WM.is2D=()=>IS2D);
 
 // ===== Milestone 1: Quick Battle (Desert Frontier), HQ radar, base roads, track animation,
 //       camera reset, Settings & diagnostics, fallback reason/retry, WebGL context-loss recovery =====
-var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.30-M20T',QB_ON=false,WM_2D_REASON='';
+var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.30-M21T',QB_ON=false,WM_2D_REASON='';
 const QB_SEED=40812;   // fixed map seed: every Quick Battle uses the same Desert Frontier map
 (function(){
 // ---------- deterministic map for Quick Battle ----------
@@ -8473,18 +8473,18 @@ const NWINF=new Set(['rifle','rocket','aa','eng','med','snp','sf','spy']),NWSEA=
 // ===================== Countryside of the river valley: asphalt roads, crop fields with hedges, thick mixed woods (map/land.js) =====================
 const NLD={pl:null,ver:-1,M:[],mat:{}};
 // river water: grey-green, lighter over the bank
-NWL.temperate.w=[[.158,.196,.158],[.205,.240,.182],[.285,.300,.200],[.37,.34,.235]];
+NWL.temperate.w=[[.158,.196,.158],[.205,.240,.182],[.285,.300,.200],[.37,.34,.235]];NWL.desert.w=[[.150,.198,.170],[.200,.243,.196],[.300,.300,.208],[.40,.335,.23]];
 const nlOn=()=>nwOn()&&MTH==='temperate';
 const nlRnd=s=>{let a=s>>>0||1;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
 // which of the worn tracks between the bases become real roads: the shortest net that joins all of them, and one side road
-{const _p=nwPaths;nwPaths=function(){const r=_p.apply(this,arguments);if(MTH!=='temperate')return r;try{
+{const _p=nwPaths;nwPaths=function(){const r=_p.apply(this,arguments),TP=MTH==='temperate';if(!TP&&!WM_VILC.length)return r;try{
  const nb=p=>{let b=0,d=1e9;BASES.forEach((q,i)=>{const e=Math.hypot(q[0]-p[0],q[1]-p[1]);if(e<d){d=e;b=i}});return b},len=p=>{let s=0;for(let i=1;i<p.length;i++)s+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);return s};
  const L=r.out.filter(o=>o.w===1).map(o=>({o,a:nb(o.p[0]),b:nb(o.p[o.p.length-1]),l:len(o.p)})).sort((x,y)=>x.l-y.l),G2=BASES.map((_,i)=>i),f=i=>G2[i]===i?i:f(G2[i]);
- for(const e of L)if(e.a!==e.b&&f(e.a)!==f(e.b)){G2[f(e.a)]=f(e.b);e.o.road=1}
+ if(TP)for(const e of L)if(e.a!==e.b&&f(e.a)!==f(e.b)){G2[f(e.a)]=f(e.b);e.o.road=1}
  const lay=(c,g)=>{NAVU=0;const f1=nearestFree(Math.floor(c[0]),Math.floor(c[1]),3),g1=nearestFree(Math.floor(g[0]),Math.floor(g[1]),3);if(!f1||!g1)return null;const q=findPath(f1[0]*T+T/2,f1[1]*T+T/2,g1[0]*T+T/2,g1[1]*T+T/2);if(!q||!q.length)return null;const b=[[c[0],c[1]],...q.map(e=>[e.x/T,e.y/T]),[g[0],g[1]]],D=[b[0]];for(let i=1;i<b.length;i++){const p=D[D.length-1],d=Math.hypot(b[i][0]-p[0],b[i][1]-p[1]),n=Math.max(1,Math.round(d/.8));for(let k=1;k<=n;k++)D.push([p[0]+(b[i][0]-p[0])*k/n,p[1]+(b[i][1]-p[1])*k/n])}return D};
  // the main roads run through the villages: each village sits on the nearest road
- const ms=r.out.filter(o=>o.road===1),VV=new Map(),dn=(p,v)=>Math.hypot(p[0]-v[0],p[1]-v[1]);for(const v of WM_VILC){let bo=null,bk=0,bd=1e9;for(const o of ms)for(let k=0;k<o.p.length;k++){const d=dn(o.p[k],v);if(d<bd){bd=d;bo=o;bk=k}}if(bo){if(!VV.has(bo))VV.set(bo,[]);VV.get(bo).push([bk,v])}}
- for(const [o,L2] of VV){L2.sort((a,b)=>a[0]-b[0]);const st=o.p[0],en=o.p[o.p.length-1];let D=[st],at=st,good=true;for(const [,[vx,vy]] of L2){let S=[];for(let k=0;k<=24;k++)S.push([vx-9.4+k*18.8/24,vy+.02]);if(dn(at,S[24])<dn(at,S[0]))S.reverse();const g=lay(at,S[0]);if(!g){good=false;break}D.push(...g.slice(1),...S.slice(1));at=S[24]}const g=good&&lay(at,en);if(g){D.push(...g.slice(1));o.p=D}else for(const [,[vx,vy]] of L2)r.out.push({p:Array.from({length:25},(_,k)=>[vx-9.4+k*18.8/24,vy+.02]),w:.9,road:3})}
+ const ms=r.out.filter(o=>TP?o.road===1:o.w===1),VV=new Map(),dn=(p,v)=>Math.hypot(p[0]-v[0],p[1]-v[1]);for(const v of WM_VILC){let bo=null,bk=0,bd=1e9;for(const o of ms)for(let k=0;k<o.p.length;k++){const d=dn(o.p[k],v);if(d<bd){bd=d;bo=o;bk=k}}if(bo){if(!VV.has(bo))VV.set(bo,[]);VV.get(bo).push([bk,v])}}
+ for(const [o,L2] of VV){L2.sort((a,b)=>a[0]-b[0]);const st=o.p[0],en=o.p[o.p.length-1];let D=[st],at=st,good=true;for(const [,[vx,vy]] of L2){let S=[];for(let k=0;k<=24;k++)S.push([vx-9.4+k*18.8/24,vy+.02]);if(dn(at,S[24])<dn(at,S[0]))S.reverse();const g=lay(at,S[0]);if(!g){good=false;break}D.push(...g.slice(1),...S.slice(1));at=S[24]}const g=good&&lay(at,en);if(g){D.push(...g.slice(1));o.p=D}else for(const [,[vx,vy]] of L2)r.out.push({p:Array.from({length:25},(_,k)=>[vx-9.4+k*18.8/24,vy+.02]),w:.9,road:TP?3:undefined})}
  // roads bend gently: smooth them as long as they stay on open ground
  const ok=q=>{const i=Math.floor(q[0]),j=Math.floor(q[1]);return inb(i,j)&&terr[ti(i,j)]<=1};
  for(const o of r.out)if(o.road&&o.road<3){const D=o.p;for(let k=0;k<46;k++)for(let i=1;i<D.length-1;i++){const q=[(D[i-1][0]+D[i][0]*2+D[i+1][0])/4,(D[i-1][1]+D[i][1]*2+D[i+1][1])/4];if(ok(q)||!ok(D[i]))D[i]=q}}
@@ -8507,16 +8507,20 @@ function nlPlan(){if(NLD.pl&&NLD.pl.v===NWM.ver)return NLD.pl;const R=4,w=NWM.w,
  pl.free=free;for(const f of pl.fields){const r=Math.hypot(f.w,f.h)/2+.5;for(let j=Math.max(0,(f.z-r)*4|0);j<Math.min(h,(f.z+r)*4);j++)for(let i=Math.max(0,(f.x-r)*4|0);i<Math.min(w,(f.x+r)*4);i++){const x=(i+.5)/4,z=(j+.5)/4,dx=x-f.x,dz=z-f.z;if(Math.abs(dx*f.c+dz*f.s)<f.w/2&&Math.abs(-dx*f.s+dz*f.c)<f.h/2&&free(x,z))FM[j*w+i]=1}}
  pl.fm=(x,z)=>FM[Math.min(h-1,Math.max(0,z*4|0))*w+Math.min(w-1,Math.max(0,x*4|0))];pl.wt=wt;pl.tt=tt;return NLD.pl=pl}
 // plants: nothing grows on roads and in the crops; hedges, avenues, small woods and reeds are added
-function nlPlants(I,trees){if(!nlOn())return I;const pl=nlPlan(),K=NWK.temperate,rn=nlRnd(seed*97+31),{rd,fm,wt,tt,free}=pl,out=[];
+// the ruins, loose rubble, broken trunks and wild bushes between them; the same on every map
+function nlVil(out,trees,{K,rn,rd,tt,open,add,big,bush,tree}){if(!WM_VIL.length)return;const vb=(x,z,m)=>WM_VIL.some(v=>x>v[5]-m&&x<v[5]+v[7]+m&&z>v[6]-m&&z<v[6]+v[8]+m);
+ for(let k=out.length-1;k>=0;k--)if(!out[k][6]&&vb(out[k][1],out[k][2],big.test(out[k][0])?.75:.1))out.splice(k,1);{const T3=trees.filter(p=>!vb(p[0],p[1],.75));trees.length=0;trees.push(...T3)}
+ for(const v of WM_VIL)out.push(['vil_'+v[0],v[1],v[2],v[3],v[4],.012,1,2,undefined,undefined,1]);
+ for(const [vx,vy] of WM_VILC){for(let k=0;k<90;k++){const x=vx+(rn()-.5)*21,z=vy+(rn()-.5)*13;if(vb(x,z,-.1)||tt(x,z)===2||rd(x,z)<.8)continue;const q=rn();if(q<.62)add(rn()<.5?K.stone[rn()*K.stone.length|0]:K.peb[rn()*K.peb.length|0],x,z,.10+rn()*.17,3);else if(q<.70)add(K.wood[rn()*2|0][0],x,z,.35+rn()*.35);else if(!vb(x,z,.3))add(rn()<.6?bush[0]:bush[1],x,z,.28+rn()*.3)}
+  if(tree)for(let k=0;k<16;k++){const a=rn()*6.283,x=vx+Math.cos(a)*(9.5+rn()*3),z=vy+Math.sin(a)*(6.2+rn()*2.4);if(open(x,z)&&!vb(x,z,.8))tree(x,z,1)}}}
+function nlPlants(I,trees){if(!nlOn()){if(nwOn()&&WM_VIL.length){const K=NWK[MTH],rn=nlRnd(seed*97+31),tt=(x,z)=>{const i=Math.floor(x),j=Math.floor(z);return inb(i,j)?terr[ti(i,j)]:2},st=(x,z)=>WM_VILC.some(v=>Math.abs(x-v[0])<9.6&&Math.abs(z-v[1])<.8)?0:9;
+  nlVil(I,trees,{K,rn,rd:st,tt,add:(n,x,z,s,ty,w)=>I.push([n,x,z,s,rn()*6.283,.02,0,ty||1,undefined,undefined,w||1]),big:/^(acac|spr|sear_a)/,bush:MTH==='snow'?['rooi_c','rooi_c']:['rooi_a','rooi_c']})}return I}
+ const pl=nlPlan(),K=NWK.temperate,rn=nlRnd(seed*97+31),{rd,fm,wt,tt,free}=pl,out=[];
  for(const it of I){if(!it[6]){const d=rd(it[1],it[2]),big=/^(oak|jaca|spr|sear)/.test(it[0]);if(d<(big?1.35:.98))continue;if(fm(it[1],it[2])&&!/^tuft/.test(it[0]))continue;if(/^tuft/.test(it[0])&&(fm(it[1],it[2])||d<.98))continue}out.push(it)}
  const T2=trees.filter(p=>!fm(p[0],p[1])&&rd(p[0],p[1])>1.35);trees.length=0;trees.push(...T2);
  const add=(n,x,z,s,ty,w)=>out.push([n,x,z,s,rn()*6.283,.02,0,ty||1,undefined,undefined,w||1]),open=(x,z)=>tt(x,z)<=1&&wt(x,z)<.05&&rd(x,z)>1.3&&inb(x|0,z|0)&&!ore[ti(x|0,z|0)]&&!BASES.some(b=>Math.hypot(b[0]-x,b[1]-z)<10.5);
  const tree=(x,z,k)=>{const m=rn()<.5?'oak_a':'jaca_a',h=(m==='oak_a'?1.25:1.45)*k*(.8+rn()*.45);add(m,x,z,h,5);trees.push([x,z])};
- // the ruins, loose rubble, broken trunks and wild bushes between them
- const vb=(x,z,m)=>WM_VIL.some(v=>x>v[5]-m&&x<v[5]+v[7]+m&&z>v[6]-m&&z<v[6]+v[8]+m);for(let k=out.length-1;k>=0;k--)if(!out[k][6]&&vb(out[k][1],out[k][2],/^(oak|jaca|spr)/.test(out[k][0])?.75:.1))out.splice(k,1);{const T3=trees.filter(p=>!vb(p[0],p[1],.75));trees.length=0;trees.push(...T3)}
- for(const v of WM_VIL)out.push(['vil_'+v[0],v[1],v[2],v[3],v[4],.012,1,2,undefined,undefined,1]);
- for(const [vx,vy] of WM_VILC){for(let k=0;k<90;k++){const x=vx+(rn()-.5)*21,z=vy+(rn()-.5)*13;if(vb(x,z,-.1)||tt(x,z)===2||rd(x,z)<.8)continue;const q=rn();if(q<.62)add(rn()<.5?K.stone[rn()*K.stone.length|0]:K.peb[rn()*K.peb.length|0],x,z,.10+rn()*.17,3);else if(q<.70)add(K.wood[rn()*2|0][0],x,z,.35+rn()*.35);else if(!vb(x,z,.3))add(rn()<.6?'sear_b':'rooi_c',x,z,.28+rn()*.3)}
-  for(let k=0;k<16;k++){const a=rn()*6.283,x=vx+Math.cos(a)*(9.5+rn()*3),z=vy+Math.sin(a)*(6.2+rn()*2.4);if(open(x,z)&&!vb(x,z,.8))tree(x,z,1)}}
+ nlVil(out,trees,{K,rn,rd,tt,open,add,big:/^(oak|jaca|spr)/,bush:['sear_b','rooi_c'],tree});
  // hedges with trees round the fields
  for(const f of pl.fields){const gate=rn()*4|0;for(let e=0;e<4;e++){const n=(e%2?f.h:f.w),lo=(rn()<.18)?1:0;if(lo)continue;for(let a=-n/2;a<=n/2;a+=.42){if(e===gate&&Math.abs(a)<1.1)continue;const o=(e<2?-1:1)*((e%2?f.w:f.h)/2+.22+(rn()-.5)*.16),u=e%2?o:a,v=e%2?a:o,x=f.x+u*f.c-v*f.s,z=f.z+u*f.s+v*f.c;if(!open(x,z)||fm(x,z))continue;
     if(rn()<.86)add(rn()<.75?'sear_b':'rooi_c',x,z,.34+rn()*.26);if(rn()<.13)tree(x,z,.85)}}
@@ -8555,13 +8559,13 @@ function nlPoles(pl){const r=pl.roads.find(q=>q.k===1);if(!r)return;const V=[],N
 function nlTint(n,L,m){if(!nlOn()||!/^(oak|jaca|spr|sear|rooi|tuft)/.test(n))return;const c=new Float32Array(L.length*4),k=/^(oak|jaca)/.test(n)?1:/^spr/.test(n)?.7:.6;for(let i=0;i<L.length;i++){const x=L[i][12],z=L[i][14];let h=Math.sin(x*12.9898+z*78.233)*43758.5453;h-=Math.floor(h);let g=Math.sin(x*39.34+z*11.13)*24634.63;g-=Math.floor(g);const v=1+(h-.62)*.62*k,w=(g-.5)*.30*k;const fr=k===.7;c[i*4]=v*(1+w*.9)*(fr?1.85:1);c[i*4+1]=v*(1+w*.12)*(fr?1.12:1);c[i*4+2]=v*(1-w*.55)*(fr?1.05:1);c[i*4+3]=1}m.thinInstanceSetBuffer('color',c,4,true)}
 window.WM_NL=()=>NLD.pl?NLD.pl.fields:[];window.WM_NLD=()=>NLD;
 // thin smoke still rises from some of the ruins
-let nlSA=0;function nlSmoke(dt,t){if(!nlOn()||!WM_VIL.length)return;nlSA+=dt;if(nlSA<.16)return;nlSA=0;for(let i=0;i<WM_VIL.length;i++){const v=WM_VIL[i];if(v[0]!=='rh'&&v[0]!=='fac')continue;const x=v[1],z=v[2];if(!inViewP(x*T,z*T,160)||!visible[ti(Math.floor(x),Math.floor(z))])continue;const f=v[0]==='fac';nfPlume(x+(f?-1.2:.35)+(Math.random()-.5)*.25,f?.8:1.3,z+(Math.random()-.5)*.25,[.31,.30,.29,.46],.24,2.6,7,9.5,.95)}}
+let nlSA=0;function nlSmoke(dt,t){if(!nwOn()||!WM_VIL.length)return;nlSA+=dt;if(nlSA<.16)return;nlSA=0;for(let i=0;i<WM_VIL.length;i++){const v=WM_VIL[i];if(v[0]!=='rh'&&v[0]!=='fac')continue;const x=v[1],z=v[2];if(!inViewP(x*T,z*T,160)||!visible[ti(Math.floor(x),Math.floor(z))])continue;const f=v[0]==='fac';nfPlume(x+(f?-1.2:.35)+(Math.random()-.5)*.25,f?.8:1.3,z+(Math.random()-.5)*.25,[.31,.30,.29,.46],.24,2.6,7,9.5,.95)}}
 
 // ---------- ore: scanned stones shot through with gold, and shards of blue mineral; the heap shrinks as it is mined ----------
 function nwOreMat(k){if(NWS.mat[k])return NWS.mat[k];const m=pbr('nat_'+k,{rough:1,env:1.15});m.albedoTexture=urlTex('assets/bab/tex/nr_'+k+'_b.webp',true,1);const q=urlTex('assets/bab/tex/nr_'+k+'_m.webp',true,1);q.gammaSpace=false;m.metallicTexture=q;m.metallic=1;m.useRoughnessFromMetallicTextureGreen=true;m.useMetallnessFromMetallicTextureBlue=true;m.useRoughnessFromMetallicTextureAlpha=false;m.useAmbientOcclusionFromMetallicTextureRed=false;PLG(m).tint=[0,0,0,MTH==='snow'?1.6:0];return NWS.mat[k]=m}
-function nwOre(){const now=performance.now();if(!NWS.oreD||!NWS.m||now-(NWS.oreT||0)<400)return;NWS.oreD=false;NWS.oreT=now;const K=NWK[MTH],ST=K.stone.slice(0,4),PB=K.peb.slice(0,3),tmp={};
+function nwOre(){const now=performance.now();if(!NWS.oreD||!NWS.m||now-(NWS.oreT||0)<400)return;NWS.oreD=false;NWS.oreT=now;const K=NWK[MTH],ST=K.stone.slice(0,4),PB=K.peb.slice(0,3),tmp={},ORX=nlOn()?nlPlan().rd:null;
  for(let i=0;i<N;i++){const bk=oreB[i];if(!bk)continue;const x=i%MW,y=i/MW|0,g=gem[i];let s=i*2654435761>>>0;const r=()=>{s=Math.imul(s^s>>>15,2246822519)+0x9E3779B9>>>0;return(s>>>8&0xffff)/65536};
-  const put=(k,sx,sy,a,d,px,pz)=>{const c=Math.cos(a)*sx,n=Math.sin(a)*sx;(tmp[k]=tmp[k]||[]).push([c,0,n,0,0,sy,0,0,-n,0,c,0,px,-d,pz,1])};
+  const put=(k,sx,sy,a,d,px,pz)=>{if(ORX&&ORX(px,pz)<.95)return;const c=Math.cos(a)*sx,n=Math.sin(a)*sx;(tmp[k]=tmp[k]||[]).push([c,0,n,0,0,sy,0,0,-n,0,c,0,px,-d,pz,1])};
   if(!g){const n=1+bk;for(let k=0;k<n;k++){const q=.17+r()*.20,j=Math.floor(r()*ST.length);put('ore_'+j,q,q*(.9+r()*.5),r()*6.283,q*.10,x+.1+r()*.8,y+.1+r()*.8)}for(let k=0;k<bk;k++){const q=.05+r()*.06;put('orp_'+Math.floor(r()*PB.length),q,q,r()*6.283,0,x+r(),y+r())}}
   else{const cx=x+.25+r()*.5,cz=y+.25+r()*.5,n=1+bk;for(let k=0;k<n;k++){const q=.09+r()*.08;put('gem_'+Math.floor(r()*PB.length),q,q*(2.4+r()*2.2),r()*6.283,q*.35,cx+(r()-.5)*.36,cz+(r()-.5)*.36)}put('ros_'+Math.floor(r()*ST.length),.22+r()*.12,.12+r()*.06,r()*6.283,.02,cx,cz)}}
  for(const k of [...GRP.keys()])if(/^n\|(ore|orp|gem|ros)_/.test(k)&&!tmp[k.slice(2)]){GRP.get(k).m.dispose();GRP.delete(k)}
@@ -9829,12 +9833,14 @@ function wmBFS(sx,sy){const D=new Int32Array(N).fill(-1),q=new Int32Array(N);con
 // ---------- destroyed villages on the natural maps: ruins stand on blocked tiles, a street runs through (map/vil.js) ----------
 var WM_VIL=[],WM_VILC=[],WM_VILM=null;
 function vilMask(){WM_VILM=new Uint8Array(N);for(const v of WM_VIL)for(let y=v[6];y<v[6]+v[8];y++)for(let x=v[5];x<v[5]+v[7];x++)if(inb(x,y))WM_VILM[ti(x,y)]=1}
-function vilPlace(){WM_VIL=[];WM_VILC=[];vilMask();if(MTH!=='temperate'||CITY_ON||CAMP)return;
+function vilPlace(){WM_VIL=[];WM_VILC=[];vilMask();if(CITY_ON||CAMP)return;const DS=MTH==='desert';
  // [model, width in tiles, tiles x, tiles y]
  const M={house:[3.1,3,3],modb:[3.1,3,3],rh:[2.75,3,3],farm:[4.7,5,3],fac:[6.3,6,5]};
  // [model, centre x, centre y, quarter turns]
  const TOWN=[['rh',-7.2,-3.4,0],['house',-3,-3.5,0],['modb',1.2,-3.4,0],['house',5.6,-3.6,2],['farm',-5.8,3.3,2],['modb',-.6,3.4,2],['rh',3.6,3.5,1],['house',7.8,3.4,2]];
  const WORKS=[['fac',-4.4,-4.2,0],['farm',2.6,-3.3,0],['house',7.4,-3.5,1],['modb',-6.2,3.4,2],['farm',-.4,3.6,2],['rh',5.2,3.5,2]];
+ // the desert has no farm barns with tiled roofs, only broken houses and the works
+ if(DS){for(const L of [TOWN,WORKS])for(const o of L)if(o[0]==='farm'){o[0]=o[1]<-1?'rh':o[1]>1?'modb':'house';if(o[0]==='rh')o[3]=1}}
  const bad=(x,y)=>{if(!inb(x,y)||x<2||y<2||x>MW-3||y>MH-3)return true;const i=ti(x,y);return terr[i]===2||terr[i]===5||ore[i]>0||!!SEA[i]||!!(BRG&&BRG[i])||BASES.some(b=>Math.hypot(b[0]-x,b[1]-y)<15)||OILS.some(o=>Math.abs(o.tx+1-x)<3&&Math.abs(o.ty+1-y)<3)};
  const want=OPP===1?[[MW*.37,MH*.44,TOWN],[MW*.64,MH*.40,WORKS]]:Array.from({length:OPP+1},(_,k)=>{const a=(k+.5)/(OPP+1)*6.283;return[MW/2+Math.cos(a)*MW*.20,MH/2+Math.sin(a)*MH*.20,k%2?WORKS:TOWN]});
  const B=new Uint8Array(N);for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)B[ti(x,y)]=bad(x,y)?1:0;const bd=(x,y)=>!inb(x,y)||B[ti(x,y)]===1;
