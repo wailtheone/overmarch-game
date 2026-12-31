@@ -150,7 +150,7 @@ button{font:inherit;color:inherit}
 <div class="card" id="card"></div>
 </div>
 
-<script src="assets/data/glbunits.js"></script><script src="assets/data/glbtex.js"></script><script src="assets/data/hq8.js"></script><script src="assets/data/tanks7.js"></script>
+<script src="assets/data/glbunits.js"></script><script src="assets/data/glbtex.js"></script><script src="assets/data/hq8.js"></script><script src="assets/data/tanks7.js"></script><script src="assets/data/air8.js"></script>
 <script>
 {
 'use strict';
@@ -191,6 +191,7 @@ const UD={
  heli:{n:'Viper Gunship',s:'Viper',hp:380,cost:1500,t:14,spd:72,r:13,arm:4,air:1.9,q:'air',from:'heli',sight:7,wpn:{dmg:30,type:'rocket',range:6,cd:1}},
  rdrone:{n:'Recon Drone',s:'Recon Drone',hp:120,cost:500,t:8,spd:95,r:9,arm:4,air:2.7,q:'air',from:'drone',sight:12},
  adrone:{n:'Strike Drone',s:'Strike Drone',hp:200,cost:1100,t:12,spd:78,r:10,arm:4,air:2.4,q:'air',from:'drone',sight:9,wpn:{dmg:62,type:'atgm',range:8,cd:3.6}},
+ cargo:{n:'Transport Plane',s:'Transport',hp:460,cost:0,t:0,spd:128,r:22,arm:4,air:3.3,q:'none',sight:4},
  jet:{n:'Strike Jet',s:'Strike Jet',hp:420,cost:0,t:0,spd:280,r:14,arm:4,air:3.6,q:'none',sight:5}
 };
 const STRIKE_BCAP=.45;
@@ -334,7 +335,7 @@ function oreRegrow(dt){oreGrowT+=dt;if(oreGrowT<3)return;oreGrowT=0;for(let i=0;
 
 // ================= Navy: naval yard, warships, carrier fighters =================
 // Fictional classes inspired by real ship types; invented names avoid trademark issues.
-const AUTO=t=>t==='jet'||t==='ftr';
+const AUTO=t=>t==='jet'||t==='ftr'||t==='cargo';
 const isNav=e=>!!e&&!e.isB&&!!UD[e.type].nav;
 BD.navy={n:'Naval Yard',s:'Naval Yard',w:3,h:3,hp:1500,cost:1500,pow:-40,t:16,sight:9,tier:2,req:'fac',max:3,ht:.6,sea:1};
 UD.pt={n:'Patrol Boat',s:'Patrol Boat',hp:280,cost:600,t:9,spd:88,r:12,arm:5,q:'sea',from:'navy',sight:8,ht:.3,nav:1,wpn:{dmg:15,type:'autoc',range:6.5,cd:.55,lowAir:1}};
@@ -944,6 +945,7 @@ function update(dt){
  production(dt);
  for(const u of [...units]){if(u.hp<=0)continue;NAVU=isNav(u)?1:0;const d=UD[u.type];u.cd-=dt;u.mv=false;u.mine=u.hs==='mine';
   if(u.rank&&u.hp<u.max)u.hp=Math.min(u.max,u.hp+dt*u.max*.005*u.rank);
+  if(u.chu){WM_DROP.fall(u,dt);continue}if(u.type==='cargo'){WM_DROP.fly(u,dt);continue}
   if(u.type==='jet'){jetUpdate(u,dt);continue}if(u.type==='ftr'){ftrUpdate(u,dt);continue}if(u.type==='med'){medUpdate(u,dt);continue}if(u.type==='mcv'){if(u.path.length)step(u,dt);else{if(u.cmd==='move'||u.cmd==='retreat')u.cmd='idle';if(u.team===1&&u.aiDeploy)deployMCV(u)}continue}if(u.type==='cv'){carrierUpdate(u,dt);continue}
   if(d.air)u.alt+=(d.air-u.alt)*Math.min(1,dt*1.4);
   if(u.type==='harv'){harvest(u,dt);continue}
@@ -2840,7 +2842,7 @@ function drawPts(buf,add){if(!buf.n)return;gl.bindBuffer(gl.ARRAY_BUFFER,buf.b);
  gl.blendFunc(gl.SRC_ALPHA,add?gl.ONE:gl.ONE_MINUS_SRC_ALPHA);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,BUF.idx);gl.drawElements(gl.TRIANGLES,Math.min(buf.n/4,16000)*6,gl.UNSIGNED_SHORT,0)}
 // --- scene assembly ---
 function inViewP(x,y,m){return x>viewBox.x0-m&&y>viewBox.y0-m&&x<viewBox.x1+m&&y<viewBox.y1+m}
-const uAlt=u=>UD[u.type].air?u.alt:0;
+const uAlt=u=>UD[u.type].air||u.chu?u.alt:0;
 function emitUnit(D,P,A,u,t){if(u.va===undefined||UD[u.type].nav||AUTO(u.type))return emitUnit0(D,P,A,u,t);const a0=u.ang,t0=u.tang;u.ang=u.va;u.tang=u.vt;try{emitUnit0(D,P,A,u,t)}finally{u.ang=a0;u.tang=t0}}
 function emitUnit0(D,P,A,u,t){const X=u.x/T,Z=u.y/T,tm=u.team,ty=u.type;if(UD[ty].nav){emitShip(D,P,u,t);return}
  if(u.rank&&u.r>6&&!UD[ty].air){const ta=u.tang??u.ang;emit(D,u.rank>=2?MD.pen2:MD.pen1,X-Math.cos(ta)*.22+Math.sin(ta)*.1,(UD[ty].ht||.3)*.75,Z-Math.sin(ta)*.22-Math.cos(ta)*.1,ta+Math.PI);if(u.rank>=2&&(ty==='mbt'||ty==='light'||ty==='aav'))emit(D,MD.era,X,0,Z,u.ang,ty==='mbt'?1:.85)}
@@ -3159,7 +3161,7 @@ function gatherLights(t){const L=[],cx=cam.tx,cz=cam.tz;
   if(f.k==='fb')add(X,(f.h||.3)+.4,Z,Math.min(2.6,Math.max(1,f.r/T*2.6)),1.0,.52,.2,(1-k)*(1-k)*.9);
   else if(f.k==='fl')add(X,(f.h||.3)+.1,Z,1.0,1.0,.75,.4,(1-k)*.6)}
  for(const b of blds)if(b.hp<b.max*.35&&visTo(0,b))add(b.x/T,wmBH(b)*.8,b.y/T,1.8,.9,.4,.12,.45+.2*Math.sin(t*13+b.id));
- for(const u of units)if(AUTO(u.type))add(u.x/T-Math.cos(u.ang)*1.1,u.alt,u.y/T-Math.sin(u.ang)*1.1,2,.9,.5,.2,.6);
+ for(const u of units)if(AUTO(u.type)&&u.type!=='cargo')add(u.x/T-Math.cos(u.ang)*1.1,u.alt,u.y/T-Math.sin(u.ang)*1.1,2,.9,.5,.2,.6);
  L.sort((a,b)=>b[7]-a[7]);NPL=Math.min(6,L.length);PL_POS.fill(0);PL_COL.fill(0);
  for(let i=0;i<NPL;i++){const l=L[i];PL_POS.set([l[0],l[1],l[2],l[3]],i*4);PL_COL.set([l[4],l[5],l[6]],i*3)}}
 function lightMatrix(){const cx=(viewBox.x0+viewBox.x1)/2/T,cz=(viewBox.y0+viewBox.y1)/2/T;
@@ -4259,7 +4261,8 @@ function pwTick(dt){
 @media (max-height:500px){#powp{bottom:40px}#powp .pc{width:132px;padding:5px 6px}#powp .pc i{display:none}}`;document.head.appendChild(st);
  const fmt=s=>{s=Math.ceil(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
  let built=null;
- function draw(){const D=DOCS[PDOC];if(built!==PDOC){built=PDOC;pp.innerHTML=`<div class="ph">${D.n} doctrine</div>`+D.p.map((p,i)=>`<button class="pc" data-pw="${i}"><b>${p.n}</b><i>${p.d}</i><span></span></button>`).join('')}
+ function draw(){const D=DOCS[PDOC];if(built!==PDOC){built=PDOC;pp.innerHTML=`<div class="pr"><div class="ph">${D.n}</div>`+D.p.map((p,i)=>`<button class="pc" data-pw="${i}"><b>${p.n}</b><i>${p.d}</i><span></span></button>`).join('')+'</div>'}
+  if(window.WM_DROP)WM_DROP.ui(pp);
   D.p.forEach((p,i)=>{const s=pwState(i),el=pp.querySelector('[data-pw="'+i+'"]');if(!el)return;const lab=s.why?s.why:s.s==='lock'?'Unlocks in '+fmt(s.v):s.s==='cd'?'Ready in '+fmt(s.v):p.tgt?'Ready · tap, then pick target':'Ready · tap to use';
    const sp=el.querySelector('span');if(sp.textContent!==lab)sp.textContent=lab;el.classList.toggle('ready',s.s==='ready');el.classList.toggle('wait',s.s!=='ready')})}
  window._powDraw=draw;
@@ -4270,7 +4273,7 @@ function pwTick(dt){
   if(s.s!=='ready'){toast(p.n+(s.why?': '+s.why:s.s==='lock'?' unlocks in '+fmt(s.v):' recharging: '+fmt(s.v)));return}
   if(p.tgt){G.ptgt=i;G.paim=null;sel=[];selB=null;placing&&cancelPlace();updPanel();toast(p.n+': tap the target');pp.hidden=true;b.classList.remove('on');b.setAttribute('aria-expanded','false')}
   else{usePower(0,i);closeP()}});
- setInterval(()=>{if(!pp.hidden&&running)draw();const any=running&&G&&[0,1,2].some(i=>pwState(i).s==='ready');b.classList.toggle('glow',!!any)},500)})();
+ setInterval(()=>{if(!pp.hidden&&running)draw();const any=running&&G&&[0,1,2].some(i=>pwState(i).s==='ready'||window.WM_DROP&&WM_DROP.state(i).s==='ready');b.classList.toggle('glow',!!any)},500)})();
 {const st=document.createElement('style');st.textContent='html body #cmd .ib#bPow.glow:not(.on){border-color:#c9a23e;box-shadow:inset 0 0 0 1px rgba(231,195,90,.55),0 0 5px rgba(231,195,90,.4)}';document.head.appendChild(st)}
 function powerTap(w){const i=G.ptgt;if(G.paim&&dist(G.paim.x,G.paim.y,w.x,w.y)<T*1.6){usePower(0,i,G.paim.x,G.paim.y);G.ptgt=null;G.paim=null}else{G.paim=w;toast('Tap the target again to confirm')}}
 {const _t=tap;tap=function(sx,sy){if(G&&G.ptgt!==null&&G.ptgt!==undefined){powerTap(groundAt(sx,sy));return}_t(sx,sy)}}
@@ -4688,13 +4691,14 @@ A.boom=function(x,y,size,h){A.lastBoom=performance.now();const air=h>.5;const bi
  if(big)playB(o,'boomL',t,air?1.2:Math.max(.78,1.05-(size-14)*.012),1);else playB(o,'boomS',t,air?1.25:rr(.95,1.1),air?.75:1)};
 
 // ---------- recorded-style weapon sounds (generated for this game with ElevenLabs, assets/sfx). The computed ones above stay as a fallback until these are loaded ----------
-const REAL={},RSET={rfl:[1,2,3,4,5],snr:[1,2,3],imp:[1,2,3],mag:[1,2,3],boots:[1],auto:[1,2,3,4],cannon:[1,2,3,4],rocket:[2,3,4],missile:[1],boomS:[1,2,4],boomL:[1,2,3,4]};let RL=false;const RLAST={};
+const REAL={},RSET={rfl:[1,2,3,4,5],snr:[1,2,3],imp:[1,2,3],mag:[1,2,3],boots:[1],plane:[1],chute:[1],auto:[1,2,3,4],cannon:[1,2,3,4],rocket:[2,3,4],missile:[1],boomS:[1,2,4],boomL:[1,2,3,4]};let RL=false;const RLAST={};
 function loadReal(){if(RL||!A.c)return;RL=true;(async()=>{for(const k in RSET)for(const i of RSET[k])try{const r=await fetch('assets/sfx/'+k+i+'.mp3');if(!r.ok)continue;const d=await r.arrayBuffer(),b=await new Promise((y,n)=>{const p=A.c.decodeAudioData(d,y,n);p&&p.catch&&p.catch(n)});
   const s=b.getChannelData(0);let q=0;while(q<s.length&&Math.abs(s[q])<.05)q++;b._o=Math.max(0,q/b.sampleRate-.003);(REAL[k]=REAL[k]||[]).push(b)}catch(e){}})()}
 A.real=REAL;
 function playR(o,k,t,rate,g){const L=REAL[k];if(!L||!L.length)return false;let i=Math.floor(Math.random()*L.length);if(L.length>1&&i===RLAST[k])i=(i+1)%L.length;RLAST[k]=i;
  const s=A.c.createBufferSource();s.buffer=L[i];s.playbackRate.value=rate*(1+(Math.random()-.5)*.09);const v=gn(g);s.connect(v);v.connect(o);s.start(t,L[i]._o||0);return true}
 const rok=k=>REAL[k]&&REAL[k].length;
+window.WM_PLAYS=(k,x,y,v,rate)=>{if(!rok(k))return 0;const o=spot(x,y,v,'air',k==='plane'?8:1.4);if(o)playR(o,k,T0()+A.dly,rate||1,1);return o?1:0};
 {const F={...W_};
  W_.gun=function(x,y,n=3,hv){if(!rok('rfl'))return F.gun(x,y,n);const o=spot(x,y,hv?.76:.70,'gun',1.15+n*.09);if(!o)return;let t=T0()+A.dly;const p=(hv?.80:1)*rr(.95,1.05);for(let i=0;i<n;i++){playR(o,'rfl',t,p,i?rr(.72,.95):1);t+=hv?rr(.088,.1):rr(.080,.090)}};
  W_.imp=function(x,y){if(!rok('imp'))return;const o=spot(x,y,.16,'hit',.7);if(o)playR(o,'imp',T0()+A.dly,rr(.9,1.2),1)};
@@ -5615,7 +5619,7 @@ window.__WM&&(window.__WM.is2D=()=>IS2D);
 
 // ===== Milestone 1: Quick Battle (Desert Frontier), HQ radar, base roads, track animation,
 //       camera reset, Settings & diagnostics, fallback reason/retry, WebGL context-loss recovery =====
-var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.31-M25T',QB_ON=false,WM_2D_REASON='';
+var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2026.12.31-M26T',QB_ON=false,WM_2D_REASON='';
 const QB_SEED=40812;   // fixed map seed: every Quick Battle uses the same Desert Frontier map
 (function(){
 // ---------- deterministic map for Quick Battle ----------
@@ -6225,11 +6229,12 @@ function tkFix(k,o,r,dec,lz){try{const C=TKC[k],L=window.WM_TK7&&WM_TK7[k];if(!C
 // The engine keeps emitting each unit's effects (muzzle flashes, afterburners, harvester load, wakes, team rings);
 // only the vertex-coloured hull/turret meshes are emptied. The textured meshes are drawn here with a full model matrix
 // (yaw, pitch, bank, wave roll, altitude, independent turret, spinning rotor) and are added to the shadow map.
-const UM={};const UTY={mbt:'mbt',light:'light',aav:'aav',art:'art',harv:'harv',mcv:'mcv',heli:'heli',rdrone:'drone',adrone:'drone',jet:'jet',ftr:'ftr',pt:'pt',dd:'dd',bb:'bb',cv:'cv',sub:'sub',cr:'cr',ffg:'ffg'};
+const UM={};const UTY={mbt:'mbt',light:'light',aav:'aav',art:'art',harv:'harv',mcv:'mcv',heli:'heli',rdrone:'drone',adrone:'drone',jet:'jet',ftr:'ftr',cargo:'cargo',pt:'pt',dd:'dd',bb:'bb',cv:'cv',sub:'sub',cr:'cr',ffg:'ffg'};
 const UTUR={mbt:'mbtT',light:'lightT',aav:'aavT'};
 if(typeof GLB_UNITS!=='undefined')for(const k in GLB_UNITS){const r=GLB_UNITS[k],o={mr:r.mr,mount:r.mount||0,rotP:r.rotP,rotT:r.rotT,hi:{},lo:{},icon:{}};
  for(const p in r.hi)lz(o.hi,p,decUV,r.hi[p]);for(const p in r.lo)lz(o.lo,p,decUV,r.lo[p]);for(const p in r.icon)lz(o.icon,p,decCol,r.icon[p]);UM[k]=o;tkFix(k,o,r,decUV,lz);
  const ik='u_'+k;IMG[ik]={b:new Image(),mr:r.mr?new Image():null};if(!WM_WANT_BAB)imgsLeft++;IMG[ik].b.onload=IMG[ik].b.onerror=()=>{imgsLeft=Math.max(0,imgsLeft-1)};wmLazySrc(IMG[ik].b,'assets/tex/'+ik+'_b'+TS+'.jpg');wmLazySrc(IMG[ik].mr,'assets/tex/'+ik+'_mr.jpg')}
+if(window.WM_AIR8){for(const k in WM_AIR8){const o={mr:true,mount:0,hi:{},lo:{},icon:{}};for(const p in WM_AIR8[k]){lz(o.hi,p,decUV,WM_AIR8[k][p]);lz(o.lo,p,decUV,WM_AIR8[k][p])}UM[k]=o;const ik='u_'+k;IMG[ik]={b:new Image(),mr:new Image()};wmLazySrc(IMG[ik].b,'assets/tex/'+ik+'_b1024.jpg');wmLazySrc(IMG[ik].mr,'assets/tex/'+ik+'_o_mr.webp')}window.WM_AIR8=undefined}
 // the encoded model data is decoded now: let the browser free the ~25 MB of text it came in
 try{window.GLB_TEX=undefined;window.GLB_UNITS=undefined}catch(e){}
 window.WM_GLBB=new Set(Object.keys(M).filter(k=>'base' in M[k]));
@@ -6249,7 +6254,7 @@ function applyU(tbl,save){for(const k of UKEYS){if(save&&!(k in ORIG))ORIG[k]=tb
 // collect this frame's visible units (emitUnit is only called for units on screen and visible to the player)
 const UL=[];
 {const _sb=staticBlds;staticBlds=function(t){UL.length=0;UDR.f++;return _sb(t)}}
-{const _eu=emitUnit;emitUnit=function(D,P,A,u,t){if(UON&&TEXR_ON&&UM[UTY[u.type]]){const sw=u.va!==undefined&&!UD[u.type].nav&&!AUTO(u.type);UL.push({u,a:sw?u.va:u.ang,ta:sw?u.vt:u.tang})}return _eu(D,P,A,u,t)}}
+{const _eu=emitUnit;emitUnit=function(D,P,A,u,t){if(UON&&TEXR_ON&&UM[UTY[u.type]]){const sw=u.va!==undefined&&!UD[u.type].nav&&!AUTO(u.type);UL.push({u,a:sw?u.va:u.ang,ta:sw?u.vt:u.tang})}else if(u.chu)UL.push({u,a:u.ang,ta:u.ang,sol:1});if(u.type==='cargo')return;return _eu(D,P,A,u,t)}}
 // row-major 3x3 helpers (rotM convention) -> column-major mat4 for GL
 function m3(A,B){const o=new Array(9);for(let i=0;i<3;i++)for(let j=0;j<3;j++)o[i*3+j]=A[i*3]*B[j]+A[i*3+1]*B[3+j]+A[i*3+2]*B[6+j];return o}
 function m4(R,x,y,z,s=1){return new Float32Array([R[0]*s,R[3]*s,R[6]*s,0,R[1]*s,R[4]*s,R[7]*s,0,R[2]*s,R[5]*s,R[8]*s,0,x,y,z,1])}
@@ -6260,14 +6265,14 @@ function TCU(t){return (typeof COL!=='undefined'&&COL[t])?hexc(COL[t].m):(TC[t]|
 function push(L,k,lod,part,R,x,y,z,team,s,o){const b=ubuf(k,lod,part);if(b)L.push({key:'u_'+k,b:b.b,n:b.n,M:m4(R,x,y,z,s),team,k,lod,part,o})}
 function unitDraws(t){if(UDR.built===UDR.f)return UDR.list;UDR.built=UDR.f;const L=UDR.list;L.length=0;if(!G)return L;if(!G.ub)G.ub={};
  const lod=cam.dist>12.5?'lo':'hi';UDR.lod=lod;
- for(const e of UL){const u=e.u,ty=u.type,k0=UTY[ty],kx=typeof natSuf==='function'?k0+natSuf(u.team):k0,k=u.skin&&UM[u.skin]?u.skin:UM[kx]?kx:k0,m=UM[k],X=u.x/T,Z=u.y/T,a=e.a,tm=u.team;
+ for(const e of UL){if(e.sol)continue;const u=e.u,ty=u.type,k0=UTY[ty],kx=typeof natSuf==='function'?k0+natSuf(u.team):k0,k=u.skin&&UM[u.skin]?u.skin:UM[kx]?kx:k0,m=UM[k],X=u.x/T,Z=u.y/T,a=e.a,tm=u.team;
   if(UD[ty].nav){const roll=Math.sin(t*1.3+u.id)*.035,pitch=Math.sin(t*.9+u.id*2)*.02,wy=-.12+Math.sin(t*1.7+u.id)*.008;push(L,k,lod,'hull',rotM(a,pitch,roll),X,wy,Z,tm);continue}
   if(UD[ty].air){const gh=typeof wmGroundH==='function'?wmGroundH(X,Z):0;u._gh=(u._gh||0)+(Math.max(gh,0)-(u._gh||0))*.08;const al=(u.alt||0)+(u.alt>.05?u._gh:0),bank=Math.max(-.6,Math.min(.6,u.bank||0));
    if(ty==='heli'){const bob=Math.sin(t*2.3+u.id)*.04,R=rotM(a,u.mv?-.12:0,bank),y=al+bob;push(L,k,lod,'hull',R,X,y,Z,tm);
     if(m.rotP&&m.rotT){const Rr=m3(m3(R,m.rotT),rotM(t*24+u.id,0,0)),p=ap3(R,m.rotP);push(L,k,lod,'rot',Rr,X+p[0],y+p[1],Z+p[2],tm)}continue}
    push(L,k,lod,'hull',rotM(a,ty==='ftr'?(u.pitch||0):0,ty==='jet'||ty==='ftr'?bank:bank*.8),X,al,Z,tm,ty==='ftr'?(u.vsc||1):1);continue}
-  const K=WM_KIN(u,t,a);push(L,k,lod,'hull',rotM(a,K.p,K.r),X,K.y,Z,tm,1,K.o);
-  if(m[lod].tur){const ta=e.ta===undefined?a:e.ta,rc=u.rc?Math.max(0,3-(t-u.rc)*25):0,d=ta-a,cd=Math.cos(d),sd=Math.sin(d),R=rotM(ta,K.p*cd-K.r*sd,K.r*cd+K.p*sd),r=-rc*.035,q=m.tv?ap3(rotM(a,K.p,K.r),[m.tv[0],m.mount,m.tv[1]]):[0,m.mount,0];push(L,k,lod,'tur',R,X+q[0]+Math.cos(ta)*r,q[1]+K.y,Z+q[2]+Math.sin(ta)*r,tm,1,WM_KO0)}}
+  const K=WM_KIN(u,t,a);const ca=u.chu?u.alt||0:0;push(L,k,lod,'hull',rotM(a,K.p,K.r),X,K.y+ca,Z,tm,1,K.o);
+  if(m[lod].tur){const ta=e.ta===undefined?a:e.ta,rc=u.rc?Math.max(0,3-(t-u.rc)*25):0,d=ta-a,cd=Math.cos(d),sd=Math.sin(d),R=rotM(ta,K.p*cd-K.r*sd,K.r*cd+K.p*sd),r=-rc*.035,q=m.tv?ap3(rotM(a,K.p,K.r),[m.tv[0],m.mount,m.tv[1]]):[0,m.mount,0];push(L,k,lod,'tur',R,X+q[0]+Math.cos(ta)*r,q[1]+K.y+ca,Z+q[2]+Math.sin(ta)*r,tm,1,WM_KO0)}}
  // aircraft parked on their pads (the engine drew these with the vertex-coloured jet / drone)
  for(const b of blds){if(b.hp<=0||(b.type!=='air'&&b.type!=='drone')||!visTo(0,b)||!inViewP(b.x,b.y,160))continue;if(b.born!==undefined&&t-b.born<1.4)continue;
   if(b.type==='air'&&UM.jet)push(L,UM['jet'+natSuf(b.team)]?'jet'+natSuf(b.team):'jet',lod,'hull',rotM(Math.PI,0,0),b.tx+1.35,.22,b.ty+2.58,b.team,.75);
@@ -6275,6 +6280,7 @@ function unitDraws(t){if(UDR.built===UDR.f)return UDR.list;UDR.built=UDR.f;const
  // Hornets parked on the carrier deck (p_carrier.js)
  if(UM.ftr&&typeof WM_CV!=='undefined')for(const u of units){if(u.type!=='cv'||u.hp<=0||!u.dock||!visTo(0,u)||!inViewP(u.x,u.y,160))continue;const a=u.ang,c=Math.cos(a),s=Math.sin(a);
   for(let i=0;i<Math.min(4,u.dock);i++){const P=WM_CV.PARK[i];push(L,UM['ftr'+natSuf(u.team)]?'ftr'+natSuf(u.team):'ftr',lod,'hull',rotM(a+P[2],0,0),u.x/T+P[0]*c-P[1]*s,WM_CV.REST,u.y/T+P[0]*s+P[1]*c,u.team,WM_CV.PS)}}
+ if(window.WM_DROP)WM_DROP.draw(L,UL,UM,ubuf,t,lod);
  L.sort((p,q)=>p.key<q.key?-1:p.key>q.key?1:p.team-q.team);return L}
 function drawUnitsTex(t){if(!UON)return;const L=unitDraws(t);if(!L.length)return;const P=G.prog;gl.uniform4f(P.u.uOff,0,0,0,0);let lk='',lt=-1;
  for(const d of L){if(d.key!==lk||d.team!==lt){setTex(d.key,d.team,.2,TCU(d.team));lk=d.key;lt=d.team}gl.uniformMatrix4fv(P.u.uM,false,d.M);bindTexBuf(d.b);gl.drawArrays(gl.TRIANGLES,0,d.n)}
@@ -6539,7 +6545,7 @@ function emitWeapon(D,ty,wf,X,Y,Z,ang){const m=WPN[ty]||WPN.rifle;const d=wf.d,u
  const M2=[d[0],u[0],r[0],d[1],u[1],r[1],d[2],u[2],r[2]];emitM(D,m,X,Y,Z,rotM(ang,0,0),wf.p[0],wf.p[1],wf.p[2],M2,1)}
 {const _sb=staticBlds;staticBlds=function(t){SL.length=0;return _sb(t)}}
 {const _es=emitSoldier;emitSoldier=function(D,u,X,Z,tm,ty){const sk=ON&&SK[SKIN_TYPES[ty]];if(!sk)return _es(D,u,X,Z,tm,ty);
- try{if(!WPN)buildWeapons();const s=stOf(u),p=pose(u,sk,s,gnow());SL.push({sk,pal:p.pal,M:m4(rotM(u.ang,0,0),X,s.c===C_RUN?locY(sk,s.t,s.lb||0)*Math.min(1,s.bl):0,Z),team:u.team,tm,ty,wf:p.wf});if(!(typeof WM_BABW==='function'&&WM_BABW(ty)))emitWeapon(D,ty,p.wf,X,0,Z,u.ang)}
+ try{if(!WPN)buildWeapons();const s=stOf(u),p=pose(u,sk,s,gnow());SL.push({sk,pal:p.pal,M:m4(rotM(u.ang,0,0),X,(u.chu?u.alt||0:0)+(s.c===C_RUN?locY(sk,s.t,s.lb||0)*Math.min(1,s.bl):0),Z),team:u.team,tm,ty,wf:p.wf});if(!(typeof WM_BABW==='function'&&WM_BABW(ty)))emitWeapon(D,ty,p.wf,X,0,Z,u.ang)}
  catch(e){console.error('skin',e);ON=false;return _es(D,u,X,Z,tm,ty)}}}
 // killed soldiers: fall clip, lie for a while, then sink into the ground
 const CMAX=48;
@@ -7010,10 +7016,10 @@ const EXTRA=Promise.allSettled([script(AS('goegap_1k.js')),script(AS('wpn.js')),
 // The phone's GPU reads these directly, so a picture takes 4 to 9 times less memory than an unpacked JPG, and nothing has to be decoded.
 // Phones also get the 2048-pixel building textures this way. Files: assets/astc/*.ktx (KTX 1, gzip). Anything missing, or a device
 // without ASTC, uses the original pictures.
-const ACN=new Set('pow_fed5_b pow_fed5_n pow_fed5_mr flak_fed5_b flak_fed5_n flak_fed5_mr pat_fed5_b pat_fed5_n pat_fed5_mr drone_con5_b drone_con5_n drone_con5_mr tur_con5_b tur_con5_n tur_con5_mr sam_con5_b sam_con5_n sam_con5_mr cy_fed5_b cy_fed5_n cy_fed5_mr cy_van8_b cy_van8_n cy_van8_mr t_gnd_desert_G t_gnd_desert_D t_gnd_desert_S t_gnd_desert_R t_gnd_desert_N t_gnd_temperate_G t_gnd_temperate_D t_gnd_temperate_S t_gnd_temperate_R t_gnd_temperate_N t_gnd_snow_G t_gnd_snow_D t_gnd_snow_S t_gnd_snow_R t_gnd_snow_N t_nr_boulder_01_b t_nr_boulder_01_n t_nr_coast_land_rocks_02_b t_nr_coast_land_rocks_02_n t_nr_coast_land_rocks_03_b t_nr_coast_land_rocks_03_n t_nr_coast_rocks_05_b t_nr_coast_rocks_05_n t_nr_dead_tree_trunk_02_b t_nr_dead_tree_trunk_02_n t_nr_dry_branches_medium_01_b t_nr_dry_branches_medium_01_n t_nr_gem_b t_nr_gem_m t_nr_namaqualand_boulder_06_b t_nr_namaqualand_boulder_06_n t_nr_namaqualand_rocks_01_b t_nr_namaqualand_rocks_01_n t_nr_namaqualand_stones_01_b t_nr_namaqualand_stones_01_n t_nr_ore_b t_nr_ore_m t_nr_rock_moss_set_01_b t_nr_rock_moss_set_01_n t_nr_rock_moss_set_02_b t_nr_rock_moss_set_02_n t_nr_tree_stump_01_b t_nr_tree_stump_01_n t_nr_vil_d1_b t_nr_vil_d1_n t_nr_vil_d2_b t_nr_vil_d2_n t_nr_vil_d3_b t_nr_vil_d3_n t_nr_vil_d4_b t_nr_vil_d4_n t_nr_vil_d5_b t_nr_vil_d5_n t_nr_vil_d6_b t_nr_vil_d6_n t_nr_vil_fac_b t_nr_vil_fac_n t_nr_vil_farm_b t_nr_vil_farm_n t_nr_vil_house_b t_nr_vil_house_n t_nr_vil_modb_b t_nr_vil_modb_n t_nr_vil_rh_b t_nr_vil_rh_n t_nv_rooi_a t_nv_rooi_c t_nv_sear_a t_nv_sear_b t_nv_tbir t_nv_tdpa t_nv_tevg t_nv_tevs t_nv_toak t_nv_tpal t_nv_tsnw t_nv_tuft t_nv_turb pat_fed4_b cannon_fed4_b flak_fed4_b drone_fed4_b dep_fed4_b drone_con4_b dep_con4_b pat_van4_b dep_van4_b u_light_fed4_b u_mbt_fed4_b u_art_fed4_b u_aav_fed4_b u_mcv_fed4_b u_heli_fed4_b pow_con3_b pow_con3_mr ref_con3_b ref_con3_mr bar_con3_b bar_con3_mr fac_con3_b fac_con3_mr rad_con3_b rad_con3_mr air_con3_b air_con3_mr navy_con3_b navy_con3_mr hpad_con3_b hpad_con3_mr tur_con3_b tur_con3_mr sam_con3_b sam_con3_mr cannon_con3_b cannon_con3_mr flak_con3_b flak_con3_mr pat_con3_b pat_con3_mr sw_con3_b sw_con3_mr u_mbt_con2_b u_mbt_con2_n u_mbt_con2_o_mr u_light_con2_b u_light_con2_n u_light_con2_o_mr u_aav_con2_b u_aav_con2_n u_aav_con2_o_mr u_art_con2_b u_art_con2_n u_art_con2_o_mr u_harv_con2_b u_harv_con2_n u_harv_con2_o_mr u_mcv_con2_b u_mcv_con2_n u_mcv_con2_o_mr u_heli_con2_b u_heli_con2_n u_heli_con2_o_mr u_pt_con2_b u_pt_con2_n u_pt_con2_o_mr u_dd_con2_b u_dd_con2_n u_dd_con2_o_mr u_sub_con2_b u_sub_con2_n u_sub_con2_o_mr u_drone_con_b u_drone_fed_b u_jet_con_b u_jet_fed_b u_ftr_con_b u_ftr_fed_b lvl_van_b lvl_van_n lvl_van_mr lvl_fed_b lvl_fed_n lvl_fed_mr lvl_con_b lvl_con_n lvl_con_mr cy_con2_b cy_con2_n cy_con2_mr city3_b city3_n city3_o_mr city3_l_b city3_d_b g_ntr_0_0 fac_fed_n fac_fed_mr bar_fed_n bar_fed_mr cy_fed_n cy_fed_mr fac_con_n fac_con_mr bar_con_n bar_con_mr cy_con_n cy_con_mr cy_o_mr pow_o_mr ref_o_mr bar_o_mr fac_o_mr hpad_o_mr drone_o_mr air_o_mr navy_o_mr dep_o_mr pat_o_mr tur_o_mr sam_o_mr flak_o_mr cannon_o_mr rad_o_mr qbDish_o_mr sw_o_mr pow_fed_o_mr ref_fed_o_mr pow_con_o_mr ref_con_o_mr radar_site_o_mr jam_o_mr mersw_o_mr rad_fed_o_mr rad_con_o_mr hpad_fed_o_mr hpad_con_o_mr air_fed_o_mr air_con_o_mr navy_fed_o_mr navy_con_o_mr sw_fed_o_mr sw_con_o_mr tur_con_o_mr sam_con_o_mr flak_con_o_mr cannon_con_o_mr pat_con_o_mr tur_fed_o_mr sam_fed_o_mr u_mbt_o_mr u_light_o_mr u_aav_o_mr u_art_o_mr u_harv_o_mr u_mcv_o_mr u_heli_o_mr u_drone_o_mr u_jet_o_mr u_ftr_o_mr u_pt_o_mr u_dd_o_mr u_bb_o_mr u_cv_o_mr u_sub_o_mr u_cr_o_mr u_ffg_o_mr u_mbt_fed_o_mr u_light_fed_o_mr u_art_fed_o_mr u_art_con_o_mr u_tanker_o_mr u_heli_fed_o_mr u_heli_con_o_mr u_aav_fed_o_mr u_harv_fed_o_mr u_harv_con_o_mr u_mcv_fed_o_mr u_mcv_con_o_mr u_dd_fed_o_mr u_dd_con_o_mr u_pt_fed_o_mr u_pt_con_o_mr u_sub_fed_o_mr u_sub_con_o_mr u_lcraft_o_mr u_mbt_con_o_mr u_light_con_o_mr u_aav_con_o_mr s_sol_aa_o_mr s_sol_at_o_mr s_sol_eng2_o_mr s_sol_marine_o_mr s_sol_med_o_mr s_sol_snp2_o_mr sw_n pow_fed_n ref_fed_n pow_con_n ref_con_n radar_site_n jam_n mersw_n rad_fed_n rad_con_n hpad_fed_n hpad_con_n air_fed_n air_con_n navy_fed_n navy_con_n sw_fed_n sw_con_n tur_con_n sam_con_n flak_con_n cannon_con_n pat_con_n tur_fed_n sam_fed_n u_mbt_n u_light_n u_aav_n u_art_n u_harv_n u_mcv_n u_heli_n u_drone_n u_jet_n u_ftr_n u_mbt_fed_n u_light_fed_n u_art_fed_n u_art_con_n u_tanker_n u_heli_fed_n u_heli_con_n u_aav_fed_n u_harv_fed_n u_harv_con_n u_mcv_fed_n u_mcv_con_n u_dd_fed_n u_dd_con_n u_pt_fed_n u_pt_con_n u_sub_fed_n u_sub_con_n u_lcraft_n u_mbt_con_n u_light_con_n u_aav_con_n s_sol_aa_n s_sol_at_n s_sol_eng2_n s_sol_marine_n s_sol_med_n s_sol_snp2_n air_b air_con_b air_fed_b air_mr air_n bar_b bar_con_b bar_fed_b bar_mr bar_n cannon_b cannon_con_b cannon_mr cannon_n cy_b cy_con_b cy_fed_b cy_mr cy_n dep_b dep_mr dep_n drone_b drone_mr drone_n fac_b fac_con_b fac_fed_b fac_mr fac_n flak_b flak_con_b flak_mr flak_n g_Barrel_01_0 g_Barrel_01_1 g_Barrel_01_2 g_Barrel_02_0 g_Barrel_02_1 g_Barrel_02_2 g_aa_launcher_0 g_aa_launcher_1 g_aa_launcher_2 g_ammo_box_0 g_ammo_box_1 g_ammo_box_2 g_at_launcher_0 g_at_launcher_1 g_at_launcher_2 g_brg_0_0 g_brg_0_1 g_brg_0_2 g_carbine_0 g_carbine_1 g_carbine_2 g_date_palm_0 g_date_palm_1 g_date_palm_2 g_didelta_spinosa_0 g_didelta_spinosa_1 g_didelta_spinosa_2 g_dry_branches_medium_01_0 g_dry_branches_medium_01_1 g_dry_branches_medium_01_2 g_gtr_0_0 g_namaqualand_boulder_02_0 g_namaqualand_boulder_02_1 g_namaqualand_boulder_02_2 g_namaqualand_boulder_04_0 g_namaqualand_boulder_04_1 g_namaqualand_boulder_04_2 g_namaqualand_boulder_05_0 g_namaqualand_boulder_05_1 g_namaqualand_boulder_05_2 g_oil_pump_0 g_oil_pump_1 g_oil_pump_2 g_old_military_crate_0 g_old_military_crate_1 g_old_military_crate_2 g_propane_tank_0 g_propane_tank_1 g_propane_tank_2 g_sand_rocks_small_01_0 g_sand_rocks_small_01_1 g_sand_rocks_small_01_2 g_searsia_lucida_0 g_searsia_lucida_1 g_searsia_lucida_2 g_sfir_B_0 g_shrub_01_0 g_shrub_01_1 g_shrub_01_2 g_shrub_02_0 g_shrub_02_1 g_shrub_02_2 g_shrub_04_0 g_shrub_04_1 g_shrub_04_2 g_sniper_0 g_sniper_1 g_sniper_2 g_toolkit_0 g_toolkit_1 g_toolkit_2 g_wallseg_0 g_wallseg_1 g_wallseg_2 hpad_b hpad_con_b hpad_fed_b hpad_mr hpad_n jam_b mersw_b navy_b navy_con_b navy_fed_b navy_mr navy_n pat_b pat_con_b pat_mr pat_n pow_b pow_con_b pow_fed_b pow_mr pow_n qbDish_b qbDish_mr qbDish_n rad_b rad_con_b rad_fed_b rad_mr rad_n radar_site_b ref_b ref_con_b ref_fed_b ref_mr ref_n s_sol_aa_b s_sol_aa_mr s_sol_at_b s_sol_at_mr s_sol_eng2_b s_sol_eng2_mr s_sol_marine_b s_sol_marine_mr s_sol_med_b s_sol_med_mr s_sol_snp2_b s_sol_snp2_mr sam_b sam_con_b sam_fed_b sam_mr sam_n sw_b sw_con_b sw_fed_b t_aerial_asphalt_01_diff t_aerial_grass_rock_diff t_aerial_grass_rock_nor t_aerial_ground_rock_diff t_aerial_sand_diff t_aerial_sand_nor t_asphalt_snow_diff t_coast_sand_01_diff t_concrete_floor_02_diff t_forrest_ground_01_diff t_snow_02_diff t_snow_03_diff t_snow_field_aerial_diff t_snow_field_aerial_nor tur_b tur_con_b tur_fed_b tur_mr tur_n u_aav_b u_aav_con_b u_aav_fed_b u_aav_mr u_art_b u_art_con_b u_art_fed_b u_art_mr u_bb_b u_bb_mr u_bb_n u_cr_b u_cr_mr u_cr_n u_cv_b u_cv_mr u_cv_n u_dd_b u_dd_con_b u_dd_fed_b u_dd_mr u_dd_n u_drone_b u_drone_mr u_ffg_b u_ffg_mr u_ffg_n u_ftr_b u_ftr_mr u_harv_b u_harv_con_b u_harv_fed_b u_harv_mr u_heli_b u_heli_con_b u_heli_fed_b u_heli_mr u_jet_b u_jet_mr u_lcraft_b u_light_b u_light_con_b u_light_fed_b u_light_mr u_mbt_b u_mbt_con_b u_mbt_fed_b u_mbt_mr u_mcv_b u_mcv_con_b u_mcv_fed_b u_mcv_mr u_pt_b u_pt_con_b u_pt_fed_b u_pt_mr u_pt_n u_sub_b u_sub_con_b u_sub_fed_b u_sub_mr u_sub_n u_tanker_b'.split(' ')),ACV=1;let ASTC=false;const ACS={ok:0,bad:0};
+const ACN=new Set('u_cargo_b u_cargo_n u_cargo_o_mr u_cargo_con_b u_cargo_con_n u_cargo_con_o_mr u_cargo_fed_b u_cargo_fed_n u_cargo_fed_o_mr u_chute_b u_chute_n u_chute_o_mr u_crate_b u_crate_n u_crate_o_mr u_pallet_b u_pallet_n u_pallet_o_mr pow_fed5_b pow_fed5_n pow_fed5_mr flak_fed5_b flak_fed5_n flak_fed5_mr pat_fed5_b pat_fed5_n pat_fed5_mr drone_con5_b drone_con5_n drone_con5_mr tur_con5_b tur_con5_n tur_con5_mr sam_con5_b sam_con5_n sam_con5_mr cy_fed5_b cy_fed5_n cy_fed5_mr cy_van8_b cy_van8_n cy_van8_mr t_gnd_desert_G t_gnd_desert_D t_gnd_desert_S t_gnd_desert_R t_gnd_desert_N t_gnd_temperate_G t_gnd_temperate_D t_gnd_temperate_S t_gnd_temperate_R t_gnd_temperate_N t_gnd_snow_G t_gnd_snow_D t_gnd_snow_S t_gnd_snow_R t_gnd_snow_N t_nr_boulder_01_b t_nr_boulder_01_n t_nr_coast_land_rocks_02_b t_nr_coast_land_rocks_02_n t_nr_coast_land_rocks_03_b t_nr_coast_land_rocks_03_n t_nr_coast_rocks_05_b t_nr_coast_rocks_05_n t_nr_dead_tree_trunk_02_b t_nr_dead_tree_trunk_02_n t_nr_dry_branches_medium_01_b t_nr_dry_branches_medium_01_n t_nr_gem_b t_nr_gem_m t_nr_namaqualand_boulder_06_b t_nr_namaqualand_boulder_06_n t_nr_namaqualand_rocks_01_b t_nr_namaqualand_rocks_01_n t_nr_namaqualand_stones_01_b t_nr_namaqualand_stones_01_n t_nr_ore_b t_nr_ore_m t_nr_rock_moss_set_01_b t_nr_rock_moss_set_01_n t_nr_rock_moss_set_02_b t_nr_rock_moss_set_02_n t_nr_tree_stump_01_b t_nr_tree_stump_01_n t_nr_vil_d1_b t_nr_vil_d1_n t_nr_vil_d2_b t_nr_vil_d2_n t_nr_vil_d3_b t_nr_vil_d3_n t_nr_vil_d4_b t_nr_vil_d4_n t_nr_vil_d5_b t_nr_vil_d5_n t_nr_vil_d6_b t_nr_vil_d6_n t_nr_vil_fac_b t_nr_vil_fac_n t_nr_vil_farm_b t_nr_vil_farm_n t_nr_vil_house_b t_nr_vil_house_n t_nr_vil_modb_b t_nr_vil_modb_n t_nr_vil_rh_b t_nr_vil_rh_n t_nv_rooi_a t_nv_rooi_c t_nv_sear_a t_nv_sear_b t_nv_tbir t_nv_tdpa t_nv_tevg t_nv_tevs t_nv_toak t_nv_tpal t_nv_tsnw t_nv_tuft t_nv_turb pat_fed4_b cannon_fed4_b flak_fed4_b drone_fed4_b dep_fed4_b drone_con4_b dep_con4_b pat_van4_b dep_van4_b u_light_fed4_b u_mbt_fed4_b u_art_fed4_b u_aav_fed4_b u_mcv_fed4_b u_heli_fed4_b pow_con3_b pow_con3_mr ref_con3_b ref_con3_mr bar_con3_b bar_con3_mr fac_con3_b fac_con3_mr rad_con3_b rad_con3_mr air_con3_b air_con3_mr navy_con3_b navy_con3_mr hpad_con3_b hpad_con3_mr tur_con3_b tur_con3_mr sam_con3_b sam_con3_mr cannon_con3_b cannon_con3_mr flak_con3_b flak_con3_mr pat_con3_b pat_con3_mr sw_con3_b sw_con3_mr u_mbt_con2_b u_mbt_con2_n u_mbt_con2_o_mr u_light_con2_b u_light_con2_n u_light_con2_o_mr u_aav_con2_b u_aav_con2_n u_aav_con2_o_mr u_art_con2_b u_art_con2_n u_art_con2_o_mr u_harv_con2_b u_harv_con2_n u_harv_con2_o_mr u_mcv_con2_b u_mcv_con2_n u_mcv_con2_o_mr u_heli_con2_b u_heli_con2_n u_heli_con2_o_mr u_pt_con2_b u_pt_con2_n u_pt_con2_o_mr u_dd_con2_b u_dd_con2_n u_dd_con2_o_mr u_sub_con2_b u_sub_con2_n u_sub_con2_o_mr u_drone_con_b u_drone_fed_b u_jet_con_b u_jet_fed_b u_ftr_con_b u_ftr_fed_b lvl_van_b lvl_van_n lvl_van_mr lvl_fed_b lvl_fed_n lvl_fed_mr lvl_con_b lvl_con_n lvl_con_mr cy_con2_b cy_con2_n cy_con2_mr city3_b city3_n city3_o_mr city3_l_b city3_d_b g_ntr_0_0 fac_fed_n fac_fed_mr bar_fed_n bar_fed_mr cy_fed_n cy_fed_mr fac_con_n fac_con_mr bar_con_n bar_con_mr cy_con_n cy_con_mr cy_o_mr pow_o_mr ref_o_mr bar_o_mr fac_o_mr hpad_o_mr drone_o_mr air_o_mr navy_o_mr dep_o_mr pat_o_mr tur_o_mr sam_o_mr flak_o_mr cannon_o_mr rad_o_mr qbDish_o_mr sw_o_mr pow_fed_o_mr ref_fed_o_mr pow_con_o_mr ref_con_o_mr radar_site_o_mr jam_o_mr mersw_o_mr rad_fed_o_mr rad_con_o_mr hpad_fed_o_mr hpad_con_o_mr air_fed_o_mr air_con_o_mr navy_fed_o_mr navy_con_o_mr sw_fed_o_mr sw_con_o_mr tur_con_o_mr sam_con_o_mr flak_con_o_mr cannon_con_o_mr pat_con_o_mr tur_fed_o_mr sam_fed_o_mr u_mbt_o_mr u_light_o_mr u_aav_o_mr u_art_o_mr u_harv_o_mr u_mcv_o_mr u_heli_o_mr u_drone_o_mr u_jet_o_mr u_ftr_o_mr u_pt_o_mr u_dd_o_mr u_bb_o_mr u_cv_o_mr u_sub_o_mr u_cr_o_mr u_ffg_o_mr u_mbt_fed_o_mr u_light_fed_o_mr u_art_fed_o_mr u_art_con_o_mr u_tanker_o_mr u_heli_fed_o_mr u_heli_con_o_mr u_aav_fed_o_mr u_harv_fed_o_mr u_harv_con_o_mr u_mcv_fed_o_mr u_mcv_con_o_mr u_dd_fed_o_mr u_dd_con_o_mr u_pt_fed_o_mr u_pt_con_o_mr u_sub_fed_o_mr u_sub_con_o_mr u_lcraft_o_mr u_mbt_con_o_mr u_light_con_o_mr u_aav_con_o_mr s_sol_aa_o_mr s_sol_at_o_mr s_sol_eng2_o_mr s_sol_marine_o_mr s_sol_med_o_mr s_sol_snp2_o_mr sw_n pow_fed_n ref_fed_n pow_con_n ref_con_n radar_site_n jam_n mersw_n rad_fed_n rad_con_n hpad_fed_n hpad_con_n air_fed_n air_con_n navy_fed_n navy_con_n sw_fed_n sw_con_n tur_con_n sam_con_n flak_con_n cannon_con_n pat_con_n tur_fed_n sam_fed_n u_mbt_n u_light_n u_aav_n u_art_n u_harv_n u_mcv_n u_heli_n u_drone_n u_jet_n u_ftr_n u_mbt_fed_n u_light_fed_n u_art_fed_n u_art_con_n u_tanker_n u_heli_fed_n u_heli_con_n u_aav_fed_n u_harv_fed_n u_harv_con_n u_mcv_fed_n u_mcv_con_n u_dd_fed_n u_dd_con_n u_pt_fed_n u_pt_con_n u_sub_fed_n u_sub_con_n u_lcraft_n u_mbt_con_n u_light_con_n u_aav_con_n s_sol_aa_n s_sol_at_n s_sol_eng2_n s_sol_marine_n s_sol_med_n s_sol_snp2_n air_b air_con_b air_fed_b air_mr air_n bar_b bar_con_b bar_fed_b bar_mr bar_n cannon_b cannon_con_b cannon_mr cannon_n cy_b cy_con_b cy_fed_b cy_mr cy_n dep_b dep_mr dep_n drone_b drone_mr drone_n fac_b fac_con_b fac_fed_b fac_mr fac_n flak_b flak_con_b flak_mr flak_n g_Barrel_01_0 g_Barrel_01_1 g_Barrel_01_2 g_Barrel_02_0 g_Barrel_02_1 g_Barrel_02_2 g_aa_launcher_0 g_aa_launcher_1 g_aa_launcher_2 g_ammo_box_0 g_ammo_box_1 g_ammo_box_2 g_at_launcher_0 g_at_launcher_1 g_at_launcher_2 g_brg_0_0 g_brg_0_1 g_brg_0_2 g_carbine_0 g_carbine_1 g_carbine_2 g_date_palm_0 g_date_palm_1 g_date_palm_2 g_didelta_spinosa_0 g_didelta_spinosa_1 g_didelta_spinosa_2 g_dry_branches_medium_01_0 g_dry_branches_medium_01_1 g_dry_branches_medium_01_2 g_gtr_0_0 g_namaqualand_boulder_02_0 g_namaqualand_boulder_02_1 g_namaqualand_boulder_02_2 g_namaqualand_boulder_04_0 g_namaqualand_boulder_04_1 g_namaqualand_boulder_04_2 g_namaqualand_boulder_05_0 g_namaqualand_boulder_05_1 g_namaqualand_boulder_05_2 g_oil_pump_0 g_oil_pump_1 g_oil_pump_2 g_old_military_crate_0 g_old_military_crate_1 g_old_military_crate_2 g_propane_tank_0 g_propane_tank_1 g_propane_tank_2 g_sand_rocks_small_01_0 g_sand_rocks_small_01_1 g_sand_rocks_small_01_2 g_searsia_lucida_0 g_searsia_lucida_1 g_searsia_lucida_2 g_sfir_B_0 g_shrub_01_0 g_shrub_01_1 g_shrub_01_2 g_shrub_02_0 g_shrub_02_1 g_shrub_02_2 g_shrub_04_0 g_shrub_04_1 g_shrub_04_2 g_sniper_0 g_sniper_1 g_sniper_2 g_toolkit_0 g_toolkit_1 g_toolkit_2 g_wallseg_0 g_wallseg_1 g_wallseg_2 hpad_b hpad_con_b hpad_fed_b hpad_mr hpad_n jam_b mersw_b navy_b navy_con_b navy_fed_b navy_mr navy_n pat_b pat_con_b pat_mr pat_n pow_b pow_con_b pow_fed_b pow_mr pow_n qbDish_b qbDish_mr qbDish_n rad_b rad_con_b rad_fed_b rad_mr rad_n radar_site_b ref_b ref_con_b ref_fed_b ref_mr ref_n s_sol_aa_b s_sol_aa_mr s_sol_at_b s_sol_at_mr s_sol_eng2_b s_sol_eng2_mr s_sol_marine_b s_sol_marine_mr s_sol_med_b s_sol_med_mr s_sol_snp2_b s_sol_snp2_mr sam_b sam_con_b sam_fed_b sam_mr sam_n sw_b sw_con_b sw_fed_b t_aerial_asphalt_01_diff t_aerial_grass_rock_diff t_aerial_grass_rock_nor t_aerial_ground_rock_diff t_aerial_sand_diff t_aerial_sand_nor t_asphalt_snow_diff t_coast_sand_01_diff t_concrete_floor_02_diff t_forrest_ground_01_diff t_snow_02_diff t_snow_03_diff t_snow_field_aerial_diff t_snow_field_aerial_nor tur_b tur_con_b tur_fed_b tur_mr tur_n u_aav_b u_aav_con_b u_aav_fed_b u_aav_mr u_art_b u_art_con_b u_art_fed_b u_art_mr u_bb_b u_bb_mr u_bb_n u_cr_b u_cr_mr u_cr_n u_cv_b u_cv_mr u_cv_n u_dd_b u_dd_con_b u_dd_fed_b u_dd_mr u_dd_n u_drone_b u_drone_mr u_ffg_b u_ffg_mr u_ffg_n u_ftr_b u_ftr_mr u_harv_b u_harv_con_b u_harv_fed_b u_harv_mr u_heli_b u_heli_con_b u_heli_fed_b u_heli_mr u_jet_b u_jet_mr u_lcraft_b u_light_b u_light_con_b u_light_fed_b u_light_mr u_mbt_b u_mbt_con_b u_mbt_fed_b u_mbt_mr u_mcv_b u_mcv_con_b u_mcv_fed_b u_mcv_mr u_pt_b u_pt_con_b u_pt_fed_b u_pt_mr u_pt_n u_sub_b u_sub_con_b u_sub_fed_b u_sub_mr u_sub_n u_tanker_b'.split(' ')),ACV=1;let ASTC=false;const ACS={ok:0,bad:0};
 function astcOf(u){if(!ASTC||typeof u!=='string')return null;const m=/^assets\/(?:tex\/(.+?)_(b|mr|n)(?:1024|2048)?|bab\/tex\/(.+?))\.(?:jpg|webp)(?:\?|$)/.exec(u);if(!m)return null;
  const k=m[3]?'t_'+m[3]:m[1]+'_'+m[2];return ACN.has(k)?'assets/astc/'+k+'.ktx?v='+(ACH[k]||ACV):null}
-const ACH={"cy_fed5_b":2,"cy_fed5_mr":2,"cy_fed5_n":2,"t_gnd_desert_D":2,"t_gnd_desert_G":2,"t_gnd_desert_R":2,"t_gnd_desert_S":2,"t_gnd_snow_D":2,"t_gnd_snow_G":2,"t_gnd_snow_R":2,"t_gnd_snow_S":2,"t_gnd_temperate_D":3,"t_gnd_temperate_G":2,"t_gnd_temperate_N":3,"t_gnd_temperate_R":2,"t_gnd_temperate_S":2,"t_nv_rooi_a":2,"t_nv_rooi_c":2,"t_nv_sear_b":2,"t_nv_tuft":2,"cy_van7_b":2,"cy_van7_mr":2,"cy_van7_n":2,"drone_con5_b":2,"drone_con5_n":2,"pat_fed5_b":2,"pat_fed5_n":2,"pow_fed5_b":2,"pow_fed5_n":2};
+const ACH={"cy_fed5_b":2,"cy_fed5_mr":2,"cy_fed5_n":2,"t_gnd_desert_D":2,"t_gnd_desert_G":2,"t_gnd_desert_R":2,"t_gnd_desert_S":2,"t_gnd_snow_D":2,"t_gnd_snow_G":2,"t_gnd_snow_R":2,"t_gnd_snow_S":2,"t_gnd_temperate_D":3,"t_gnd_temperate_G":2,"t_gnd_temperate_N":3,"t_gnd_temperate_R":2,"t_gnd_temperate_S":2,"t_nv_rooi_a":2,"t_nv_rooi_c":2,"t_nv_sear_b":2,"t_nv_tuft":2,"cy_van7_b":2,"cy_van7_mr":2,"cy_van7_n":2,"drone_con5_b":2,"drone_con5_n":2,"pat_fed5_b":2,"pat_fed5_n":2,"pow_fed5_b":2,"pow_fed5_n":2,"u_cargo_b":4,"u_cargo_con_b":3,"u_cargo_con_n":3,"u_cargo_con_o_mr":4,"u_cargo_fed_b":4,"u_cargo_fed_n":4,"u_cargo_fed_o_mr":4,"u_cargo_n":4,"u_cargo_o_mr":4,"u_chute_b":2,"u_chute_n":2,"u_crate_b":2,"u_crate_n":2,"u_pallet_b":2,"u_pallet_n":2};
 // Slow connections: the full textures are 1-2 MB each, and a model is not drawn until its textures are there. So a small starter pack with
 // a light copy of every texture is read at the menu. Everything appears at once, then each picture sharpens when its full file arrives.
 let ACLO=null,acRun=0;const ACQ=[];
@@ -7594,7 +7600,7 @@ const MAT={},GEO={},GRP=new Map();let frameGroups=[];
 const TEXV={u_mbt_con:2,u_light_con:2,u_aav_con:2,sw:2};
 // surface detail (normal maps) baked from each building's full-detail Meshy model
 const NRM=new Set(["air", "bar", "cannon", "cy", "dep", "drone", "fac", "flak", "hpad", "navy", "pat", "pow", "qbDish", "rad", "ref", "sam", "tur", "u_pt", "u_dd", "u_bb", "u_cv", "u_sub", "u_cr", "u_ffg"]);// Vanguard ships: Meshy's own detail maps (their meshes are 10k-40k-triangle remeshes)
-const ORM=new Map([...["fac_fed", "bar_fed", "cy_fed", "fac_con", "bar_con", "cy_con"].map(k=>[k,k]),...["cy", "pow", "ref", "bar", "fac", "hpad", "drone", "air", "navy", "dep", "pat", "tur", "sam", "flak", "cannon", "rad", "qbDish", "sw", "pow_fed", "ref_fed", "pow_con", "ref_con", "radar_site", "jam", "mersw", "rad_fed", "rad_con", "hpad_fed", "hpad_con", "air_fed", "air_con", "navy_fed", "navy_con", "sw_fed", "sw_con", "tur_con", "sam_con", "flak_con", "cannon_con", "pat_con", "tur_fed", "sam_fed", "u_mbt", "u_light", "u_aav", "u_art", "u_harv", "u_mcv", "u_heli", "u_drone", "u_jet", "u_ftr", "u_pt", "u_dd", "u_bb", "u_cv", "u_sub", "u_cr", "u_ffg", "u_mbt_fed", "u_light_fed", "u_art_fed", "u_art_con", "u_tanker", "u_heli_fed", "u_heli_con", "u_aav_fed", "u_harv_fed", "u_harv_con", "u_mcv_fed", "u_mcv_con", "u_dd_fed", "u_dd_con", "u_pt_fed", "u_pt_con", "u_sub_fed", "u_sub_con", "u_lcraft", "u_mbt_con", "u_light_con", "u_aav_con"].map(k=>[k,k+"_o"])]);for(const k of ['u_drone_con','u_drone_fed','u_jet_con','u_jet_fed','u_ftr_con','u_ftr_fed'])ORM.set(k,k+'_o');for(const k of ORM.keys())NRM.add(k);const WM_GFX=window.WM_GFX=[.45,1.25,1.35];// corner shading, window light, Concord light
+const ORM=new Map([...["fac_fed", "bar_fed", "cy_fed", "fac_con", "bar_con", "cy_con"].map(k=>[k,k]),...["cy", "pow", "ref", "bar", "fac", "hpad", "drone", "air", "navy", "dep", "pat", "tur", "sam", "flak", "cannon", "rad", "qbDish", "sw", "pow_fed", "ref_fed", "pow_con", "ref_con", "radar_site", "jam", "mersw", "rad_fed", "rad_con", "hpad_fed", "hpad_con", "air_fed", "air_con", "navy_fed", "navy_con", "sw_fed", "sw_con", "tur_con", "sam_con", "flak_con", "cannon_con", "pat_con", "tur_fed", "sam_fed", "u_mbt", "u_light", "u_aav", "u_art", "u_harv", "u_mcv", "u_heli", "u_drone", "u_jet", "u_ftr", "u_pt", "u_dd", "u_bb", "u_cv", "u_sub", "u_cr", "u_ffg", "u_mbt_fed", "u_light_fed", "u_art_fed", "u_art_con", "u_tanker", "u_heli_fed", "u_heli_con", "u_aav_fed", "u_harv_fed", "u_harv_con", "u_mcv_fed", "u_mcv_con", "u_dd_fed", "u_dd_con", "u_pt_fed", "u_pt_con", "u_sub_fed", "u_sub_con", "u_lcraft", "u_mbt_con", "u_light_con", "u_aav_con"].map(k=>[k,k+"_o"])]);for(const k of ['u_drone_con','u_drone_fed','u_jet_con','u_jet_fed','u_ftr_con','u_ftr_fed','u_cargo','u_cargo_con','u_cargo_fed','u_chute','u_crate','u_pallet'])ORM.set(k,k+'_o');for(const k of ORM.keys())NRM.add(k);const WM_GFX=window.WM_GFX=[.45,1.25,1.35];// corner shading, window light, Concord light
 const NRMV=1;// remade models: a new address so no phone shows the old picture on the new shape
 const NTINT={fed:[.9,.8,.78],con:[.6,.72,.67],mer:[.72,.72,.74]};
 function texMat(key,mr,team,amt,camo){let nn0='van';try{nn0=typeof natOf==='function'?natOf(team):'van'}catch(e){}const id=key+'|'+team+'|'+amt+'|'+nn0;if(MAT[id])return MAT[id];const m=pbr('m_'+key,{env:.9});const TS=TSB(TEXR_SH.data.TS);
@@ -9783,9 +9789,9 @@ Object.assign(BD.cannon,{hp:1650});Object.assign(BD.cannon.wpn,{dmg:135,cd:2.3})
 const ARM=t=>t&&!t.isB&&UD[t.type]?UD[t.type].arm:-1;
 {const _d=damage;damage=function(t,amt,src,wt){try{const a=ARM(t);
   // AT Marine rockets punch through vehicle armour (Viper gunship rockets are unchanged)
-  if(src&&!src.isB&&src.type==='rocket'&&wt==='rocket'&&(a===1||a===2))amt*=1.25;
+  
   // a tank shell is a poor weapon against spread-out infantry
-  if(wt==='cannon'&&a===0&&src&&!src.isB)amt*=.72}catch(e){}return _d.call(this,t,amt,src,wt)}}
+  }catch(e){}return _d.call(this,t,amt,src,wt)}}
 
 // --- doctrine powers: each needs its buildings; the third one needs the HQ at its top tier ---
 const REQ={armor:[[['fac',1]],[['fac',2],['cy',2]],[['fac',2],['cy',3],['rad',1]]],
@@ -10623,7 +10629,7 @@ const HOW=`<h2>How to play</h2><ul>
 <li><b>Controls:</b> tap to select, tap the ground to move, tap an enemy to attack. Double-tap selects all of a type. A-Move attacks anything on the way. <b>Groups</b> (bottom left) opens five slots: tap an empty slot to save the selected units, tap a slot to select them, double-tap to jump to them, hold to overwrite. Keyboard: Ctrl+1–5 saves, 1–5 selects.</li>
 <li><b>Saving:</b> the game saves your battle every minute and when you leave it. Tap Continue in the main menu to go on. Pause and Save game keeps one more save of your own. Online battles are not saved.</li>
 <li><b>Draw orders:</b> select units, tap Orders, then draw with one finger. Attack: they fight along your route. Hold line: they spread along your line and defend it. Patrol: a loop goes round, a line goes there and back. Fire zone: artillery, warships and aircraft hit what is inside your circle. Guard: tap the unit or building they shall protect. Two arrows to the same place, drawn within 12 seconds, arrive together.</li>
-<li><b>Soldiers:</b> every click on a soldier in the Barracks trains a squad of five. Tap one soldier to select his squad, tap him again to select only him. Under fire they run to cover near them by themselves. A tree takes 15% off direct hits, a parked vehicle of yours 30%, a wall, building or rock 40%. Artillery, aircraft and explosions ignore cover. The small shield shows who is covered.</li>
+<li><b>Air drops:</b> open Special and choose supplies, paratroopers or tanks, then tap the drop zone twice. You need a Radar Station with power, the building that owns the cargo and a place your army can see, away from enemy buildings. Enemy anti-air can shoot the plane down, and any army can take the crates.</li><li><b>Soldiers:</b> every click on a soldier in the Barracks trains a squad of five. Tap one soldier to select his squad, tap him again to select only him. Under fire they run to cover near them by themselves. A tree takes 15% off direct hits, a parked vehicle of yours 30%, a wall, building or rock 40%. Artillery, aircraft and explosions ignore cover. The small shield shows who is covered.</li>
 <li><b>Camera:</b> drag to scroll, pinch to zoom, twist two fingers or use ⟲ ⟳ to rotate.</li>
 <li>Units earn ranks with kills (★ veteran, ★★ elite): more damage and self-repair.</li></ul>`;
 function bindOv(){for(const b of document.querySelectorAll('[data-d]'))b.onclick=()=>{diff=b.dataset.d;try{localStorage.setItem('ifr_diff',diff)}catch(e){}for(const o of document.querySelectorAll('[data-d]'))o.setAttribute('aria-pressed',o.dataset.d===diff)};
@@ -10798,6 +10804,7 @@ const HKB=new Map();
 {const _k=kill;kill=function(e,src){if(isHost()&&e){EV.push(['k',e.id]);if(e.isB)HKB.set(e.id,G.time);if(S.st){if(S.st[e.team])S.st[e.team].l++;if(src&&S.st[src.team]&&src.team!==e.team)S.st[src.team].k++}}return _k.apply(this,arguments)}}
 {const _b=blastSeq;blastSeq=function(tm,pts,r,d,dur){if(isHost())EV.push(['b',tm,pts.map(p=>[Math.round(p[0]),Math.round(p[1])]),r,dur]);return _b.apply(this,arguments)}}
 {const _a=addFx;addFx=function(f){if(S.on&&f&&f.k==='bomb'&&isHost())EV.push(['x',Math.round(f.x),Math.round(f.y),f.d]);return _a.apply(this,arguments)}}
+window.WM_NETMSG=(k,t,w)=>{const s=S.seats&&S.seats[k];if(s&&s.c)tx(s.c,{k:'msg',t,w:w?1:0})};
 window.WM_SWNET=(tm,x,y)=>{if(isHost())EV.push(['w',tm,Math.round(x),Math.round(y)])};
 // run a build-menu action for player k: for a moment that player becomes team 0
 function asP(k,fn){const A=AIS[k],P={sel,selB,placing,tab,pd:document.getElementById('place').style.display,scd:G.strikeCD,nf:EV.length};
@@ -10825,6 +10832,7 @@ function doOne(k,c){const own=(L,id)=>{const e=byId(L,id);return e&&e.team===k&&
  if(c.c==='doc'){if(DOCS[c.d])A.doc=c.d;return}
  if(c.c==='sy'){if(window.WM_LINE&&Array.isArray(c.a))WM_LINE.sync(c.a.slice(0,200).map(i=>own(units,i)).filter(Boolean),c.p);return}
  if(c.c==='pw'){const i=c.i|0;if(i<0||i>2)return;const s=S.seats[k];if(!usePower(k,i,X(c.x),Y(c.y))){A.pwBad=G.time;if(s.c)tx(s.c,{k:'msg',t:DOCS[A.doc].p[i].n+': no valid target or nothing to do',w:0})}else if(s.c)tx(s.c,{k:'msg',t:DOCS[A.doc].p[i].n+' used',w:0});return}
+ if(c.c==='ad'){WM_DROP.order(k,Math.max(0,Math.min(2,c.i|0)),X(c.x),Y(c.y));return}
  if(c.c==='st'){if((A.scd||0)>G.time||!has(k,'air'))return;if(launchStrike(k,X(c.x),Y(c.y)))A.scd=G.time+STRIKE_CD*(lvOf(k,'air')>=2?.7:1);return}
  if(c.c==='sw'){window.__WM.sw.fire(k,X(c.x),Y(c.y));return}}
 // fast packet: 20 bytes per unit
@@ -10838,7 +10846,7 @@ const bRow=(b,k)=>[b.id,BT.indexOf(b.type),b.team===0?k:b.team===k?0:b.team,b.tx
 function full(i){const s=S.seats[i];s.bm=new Map();s.cm=new Map();s.fresh=1;S.oreAll=1;slow(i)}
 function slow(i){const s=S.seats[i];if(!s.c||!s.up)return;const A=AIS[i],b=[],seen=new Set();for(const x of blds){seen.add(x.id);const r=bRow(x,i),j=r.join();if(s.bm.get(x.id)!==j){s.bm.set(x.id,j);b.push(r)}}const x=[];for(const id of s.bm.keys())if(!seen.has(id)){const hk=HKB.get(id);if(hk!==undefined&&G.time>=hk&&G.time-hk<1.5)continue;s.bm.delete(id);x.push(id)}
  const cy=[];CITY.forEach((c,n)=>{const j=c.st+'|'+Math.round(c.hp/40)+'|'+c.occ.length+'|'+c.team;if((s.fresh?'0|'+Math.round(c.max/40)+'|0|-1':s.cm.get(n))!==j){cy.push([n,c.st,Math.round(Math.min(c.hp,1e9)),c.occ.slice(),c.team===0?i:c.team===i?0:c.team])}s.cm.set(n,j)});
- const m={k:'s',t:G.time,b,x,q:QN.map(n=>[Q[i][n].items,+Q[i][n].prog.toFixed(3),Q[i][n].ready?1:0]),c:Math.floor(A.cred),p:A.pw.cd.map(v=>Math.max(0,v-G.time)),d:A.doc,sc:Math.max(0,(A.scd||0)-G.time),o:OILS.map(o=>[o.team===0?i:o.team===i?0:o.team,+o.cap.toFixed(2),o.by===0?i:o.by===i?0:o.by]),st:S.st?S.st[i]:null};
+ const m={k:'s',t:G.time,b,x,q:QN.map(n=>[Q[i][n].items,+Q[i][n].prog.toFixed(3),Q[i][n].ready?1:0]),c:Math.floor(A.cred),p:A.pw.cd.map(v=>Math.max(0,v-G.time)),ad:WM_DROP.st(i).cd.map(v=>Math.max(0,+(v-G.time).toFixed(1))),cr:(G.crt||[]).map(q=>[q.id,q.tm===0?i:q.tm===i?0:q.tm,Math.round(q.x),Math.round(q.y),+q.alt.toFixed(2),q.g?1:0,Math.round(q.x1),Math.round(q.y1)]),d:A.doc,sc:Math.max(0,(A.scd||0)-G.time),o:OILS.map(o=>[o.team===0?i:o.team===i?0:o.team,+o.cap.toFixed(2),o.by===0?i:o.by===i?0:o.by]),st:S.st?S.st[i]:null};
  if(cy.length)m.cy=cy;if(s.fresh){m.all=1;s.fresh=0;const or=[];for(let n=0;n<N;n++)if(ore[n]!==S.ore0[n])or.push(n,ore[n]);m.or=or}else if(s.or&&s.or.length){m.or=s.or}s.or=null;tx(s.c,m)}
 function evOut(){if(!EV.length)return;const L=EV.splice(0);S.seats.forEach((s,i)=>{if(!s.c||!s.up||!i)return;const f=t=>t===0?i:t===i?0:t;tx(s.c,{k:'ev',l:L.map(e=>e[0]==='b'||e[0]==='w'?[e[0],f(e[1]),...e.slice(2)]:e)})})}
 function hostTick(dt){fastT-=dt;slowT-=dt;oreT-=dt;const now=performance.now();
@@ -10872,7 +10880,7 @@ function evRx(m){if(m.e==='spec'){spectate();return}if(!Array.isArray(m.l))retur
   else if(e[0]==='w'){const b=blds.find(q=>q.team===e[1]&&q.type==='sw');if(b){b.swc=0;try{window.__WM.sw.fire(e[1],e[2],e[3],1)}catch(x){}}}}}
 let NK=false;function nkill(e){NK=true;try{kill(e,null)}finally{NK=false}}
 function rmB(b){const i=blds.indexOf(b);if(i<0)return;blds.splice(i,1);b.hp=0;for(let y=b.ty;y<b.ty+b.h;y++)for(let x=b.tx;x<b.tx+b.w;x++)if(occ[ti(x,y)]===b.id)occ[ti(x,y)]=0;if(selB===b)selB=null}
-function slowRx(m){diffOrders();if(m.all){S.um=S.um||new Map();for(const b of [...blds])rmB(b);S.synced=true;S.bm=new Map();if(S.first!==S.seed){S.first=S.seed;G.time=m.t}wait('')}if(!S.synced)return;
+function slowRx(m){diffOrders();if(m.ad)WM_DROP.st(0).cd=m.ad.map(v=>G.time+v);if(m.cr){const L=G.crt||(G.crt=[]),ids=new Set(m.cr.map(q=>q[0]));for(let i=L.length-1;i>=0;i--)if(!ids.has(L[i].id))L.splice(i,1);for(const q of m.cr){let c=L.find(e=>e.id===q[0]);if(!c){c={id:q[0],v:600,x:q[2],y:q[3],x0:q[2],y0:q[3],h:q[4],alt:q[4],t:0,d:Math.max(.1,3.6*q[4]/3.1),g:0};L.push(c)}c.tm=q[1];c.x1=q[6];c.y1=q[7];if(q[5]&&!c.g&&c.t>c.d*.9){c.g=G.time||.01;c.alt=0;c.x=q[2];c.y=q[3]}}}if(m.all){S.um=S.um||new Map();for(const b of [...blds])rmB(b);S.synced=true;S.bm=new Map();if(S.first!==S.seed){S.first=S.seed;G.time=m.t}wait('')}if(!S.synced)return;
  let cyN=false;for(const r of m.b){let b=S.bm.get(r[0]);if(!b||b.hp<=0){const ty=BT[r[1]];if(!ty)continue;const n0=nextId,t0=units.length;nextId=r[0];S.mkb=true;try{b=mkBld(ty,r[2],r[3],r[4],r[5])}finally{S.mkb=false}while(units.length>t0)units.pop();nextId=Math.max(n0,r[0]+1);b.ori=r[12]?'z':b.type==='wall'?'x':b.ori;if(m.all)b.born=undefined;b._r=b.rally;b._rep=b.rep;S.bm.set(r[0],b);if(r[2]===0)cyN=true}
   if(b.team!==r[2]){b.team=r[2];cyN=true}if(b.lv!==r[5]){const up=r[5]>b.lv;b.lv=r[5];if(up&&!m.all){addFx({k:'promo',x:b.x,y:b.y,h:wmBH(b)+.5,life:1.4});if(b.team===0){toast((b.type==='cy'?'HQ upgraded to Tier ':BD[b.type].n+' upgraded to level ')+b.lv);try{snd('ready')}catch(e){}}}cyN=true}
   b.hp=r[6];b.max=r[7];b.upg=r[8]>=0?{p:r[8],t:r[9]}:null;b.rep=b._rep=!!r[10];if(b.type==='sw')b.swc=r[11];b.stun=r[13]&1?G.time+1.2:0;b.emp=r[13]&2?G.time+1.2:0}
@@ -10897,13 +10905,14 @@ const HOLD=()=>{S.hold=performance.now()+700};
 {const _c=deployMCV;deployMCV=function(u){if(!isCli())return _c.apply(this,arguments);if(!mcvSpot(u)){toast('No room to deploy here: find 5×5 open ground',1);return false}send({c:'dep',i:u.id});return true}}
 {const _c=launchStrike;launchStrike=function(t,x,y){if(!isCli())return _c.apply(this,arguments);send({c:'st',x:Math.round(x),y:Math.round(y)});return true}}
 {const _c=usePower;usePower=function(t,i,x,y){if(!isCli())return _c.apply(this,arguments);if(t||S.spec||pwState(i).s!=='ready')return false;send({c:'doc',d:PDOC});send({c:'pw',i,x:Math.round(x||0),y:Math.round(y||0)});return true}}
+window.WM_DROPCLI=(i,x,y)=>{if(!isCli())return false;send({c:'ad',i,x:Math.round(x),y:Math.round(y)});return true};
 window.WM_SWCLI=(x,y)=>{if(!isCli())return false;send({c:'sw',x:Math.round(x),y:Math.round(y)});toast('Superweapon launched',1);return true};
 {const _d=damage;damage=function(){if(isCli())return;return _d.apply(this,arguments)}}
 {const _k=kill;kill=function(e){if(isCli()&&!NK)return;const k0=G&&G.kills,l0=G&&G.lost;const r=_k.apply(this,arguments);if(isCli()){G.kills=k0;G.lost=l0}return r}}
 for(const [id,f] of [['sell',()=>doSell()],['upg',()=>doUpgrade()],['bOk',()=>confirmPlace()]]){const b=document.getElementById(id);if(b)b.onclick=f}
 {const _ro=garLeave;garLeave=function(u){if(isCli()){u.path=[];u.cmd='idle';return}return _ro.apply(this,arguments)}}
 function cliUpdate(dt){G.time+=dt;const now=performance.now(),D=ARR*1.25;
- for(const u of units){if(u.st0===undefined)continue;const a=Math.min(1.25,(now-u.st0)/D),px=u.x,py=u.y;u.x=u.sx+(u.ex-u.sx)*a;u.y=u.sy+(u.ey-u.sy)*a;const mvd=Math.hypot(u.x-px,u.y-py);u.mv=u.nmv;const k=Math.min(1,dt*10);u.ang+=angDiff(u.na,u.ang)*k;u.tang+=angDiff(u.nt,u.tang)*k;u.alt+=(u.nalt-u.alt)*Math.min(1,dt*6);
+ for(const u of units){if(u.st0===undefined)continue;const a=Math.min(1.25,(now-u.st0)/D),px=u.x,py=u.y;u.x=u.sx+(u.ex-u.sx)*a;u.y=u.sy+(u.ey-u.sy)*a;const mvd=Math.hypot(u.x-px,u.y-py);u.mv=u.nmv;const k=Math.min(1,dt*10);u.ang+=angDiff(u.na,u.ang)*k;u.tang+=angDiff(u.nt,u.tang)*k;u.alt+=(u.nalt-u.alt)*Math.min(1,dt*6);if(!UD[u.type].air&&!UD[u.type].nav){u.chu=u.nalt>.03?1:0;if(!u.chu)u.alt=0}
   const d=UD[u.type];if(u.nmv&&mvd<T){u.td=(u.td||0)+mvd;u.walk=(u.walk||0)+mvd;if(d.r>8&&!d.nav&&!d.air){try{vehDust(u,d,dt)}catch(e){}u.tk=(u.tk||0)+mvd;if(u.tk>5){u.tk=0;decals.push({k:'tk',x:u.x,y:u.y,a:u.ang,w:u.r*1.5,t:0,life:16})}}}
   if(u.reveal>0)u.reveal-=dt;u.cd-=dt;const w=d.wpn;if(w&&u.tid&&u.cd<=0&&!u.stun&&!u.emp){const t=(S.um&&S.um.get(u.tid))||(S.bm&&S.bm.get(u.tid));if(t&&t.hp>0&&edgeDist(u.x,u.y,t)<=(w.range+.8)*T&&(visTo(0,u)||visTo(0,t))){u.cd=w.cd;fire(u,t,w,false)}}}
  for(const b of blds){const d=BD[b.type];b.anim+=dt;const w=d.wpn;if(!w||b.stun>G.time||b.emp>G.time)continue;b.cd-=dt;b.scan-=dt;if(b.target&&(b.target.hp<=0||edgeDist(b.x,b.y,b.target)>w.range*T||!wOk(w,b.target)))b.target=null;if(b.scan<=0){b.scan=.4;if(!b.target)b.target=findEnemy(b.team,b.x,b.y,w.range*T,false,w)}
@@ -11673,6 +11682,159 @@ let kT=0;function keep(dt){kT-=dt;if(kT>0)return;kT=.2;const done=new Set();for(
 {const _c=cohTick;cohTick=function(dt){const r=_c.apply(this,arguments);try{flush();keep(dt)}catch(e){if(!cohTick.bd2){cohTick.bd2=1;console.error('[formation]',e)}}return r}}
 {const _s=start;start=function(){FQ.clear();return _s.apply(this,arguments)}}
 window.WM_TAC={spread,threat,advance,alarm,hitBy,own:f=>{OWN++;try{return f()}finally{OWN--}},plan,isSol:u=>SQT.has(u.type)};
+})();
+// ===================== Balance (31 Dec 2026, measured with qa6/bal.py: every unit against every other for the same money) =====================
+// Rifles stop soldiers, not armour. Tanks stop soldiers in the open. Anti-tank soldiers stop tanks, but need company against a defended position.
+(function(){
+MULT.gun=[1,.14,.075,.2,.08];MULT.cannon[0]=1.2;MULT.rocket[1]=1;
+// a gun turret could be shot at from outside its own range: that is why it fell so quickly
+BD.tur.wpn.range=7.6;BD.tur.sight=8.5;BD.tur.hp=780;
+Object.assign(UD.rocket.wpn,{dmg:42,cd:2.5});
+let SPL=0;const foot=u=>INF.has(u.type)&&!u.gar;
+{const _d=damage;damage=function(t,amt,src,wt){if(!t||t.hp<=0)return _d.apply(this,arguments);let a=amt;
+  if(src&&!src.isB&&!SPL){
+   // shaped charges are made for armour: against walls and concrete they do little
+   if(src.type==='rocket'&&wt==='rocket'&&t.isB)a*=BD[t.type].wpn?.62:.46;
+   if(src.type==='heli'&&wt==='rocket'&&!t.isB&&foot(t))a*=2.4}
+  if(src&&src.isB&&src.type==='tur'&&!SPL&&!t.isB&&foot(t))a*=.72;
+  // a tank shell also hurts the men who stand close to the one it hits: keep your distance
+  if((wt==='cannon'||wt==='rocket'&&src&&!src.isB&&src.type==='heli')&&!SPL&&!t.isB&&foot(t)&&src&&src.team!==t.team){SPL=1;try{for(const u of [...units])if(u!==t&&u.team===t.team&&u.hp>0&&foot(u)&&Math.abs(u.x-t.x)<.6*T&&Math.abs(u.y-t.y)<.6*T)damage(u,a*.4,src,wt)}finally{SPL=0}}
+  return _d.call(this,t,a,src,wt)}}
+})();
+// ===================== Air drops (drop.js): a transport plane brings soldiers, tanks or supplies to the place you tap =====================
+// What it needs: a Radar Station with power, the building that owns the cargo, money, one plane at a time, and a place your army can see now,
+// away from enemy buildings. The plane flies in from your side of the map and can be shot down. Everybody plays by the same rules.
+(function(){
+const SPD=UD.cargo.spd,HGT=UD.cargo.air,CLEAR=6*T;
+const K=[
+ {k:'sup',n:'Supplies',d:'Three crates with $600 each. Any army can pick them up',cost:400,cd:150,need:['rad']},
+ {k:'inf',n:'Paratroopers',d:'Two rifle squads and an anti-tank squad',cost:900,cd:130,need:['rad','bar'],load:['rifle','rocket','rifle']},
+ {k:'arm',n:'Tank drop',d:'Two battle tanks',cost:3300,cd:200,need:['rad','fac','air'],load:['mbt','mbt']}];
+const st=tm=>{const o=tm?AIS[tm]:G;if(!o)return{cd:[0,0,0]};return o.ad||(o.ad={cd:[0,0,0],t:40})};
+const cash=tm=>tm?AIS[tm].cred:G.cred,pay=(tm,v)=>{if(tm)AIS[tm].cred+=v;else G.cred+=v};
+const cli=()=>!!(window.WM_MP&&WM_MP.on&&WM_MP.mode==='join');
+const flying=tm=>units.some(u=>u.type==='cargo'&&u.team===tm&&u.hp>0&&!u.out);
+const say=(tm,m,w)=>{if(!tm)toast(m,w);else if(HUM(tm)&&window.WM_NETMSG)WM_NETMSG(tm,m,w)};
+const fmt=v=>{v=Math.max(0,Math.ceil(v));return Math.floor(v/60)+':'+String(v%60).padStart(2,'0')};
+const pwOk=tm=>{const p=power(tm);return p[0]>=p[1]};
+// the list of conditions, in the order the player meets them
+function conds(i,tm=0){const c=K[i],L=c.need.map(b=>({ok:has(tm,b),t:BD[b].s}));L[0]={ok:has(tm,'rad')&&pwOk(tm),t:has(tm,'rad')&&!pwOk(tm)?'More power':L[0].t};return L}
+function state(i,tm=0){const c=K[i],miss=conds(i,tm).filter(q=>!q.ok);if(miss.length)return{s:'lock',why:'Needs '+miss.map(q=>q.t).join(' + ')};
+ const v=st(tm).cd[i]-G.time;if(v>0)return{s:'cd',v,why:'Ready in '+fmt(v)};if(flying(tm))return{s:'fly',why:'Plane in the air'};if(cash(tm)<c.cost)return{s:'poor',why:'Not enough money'};return{s:'ready',why:''}}
+// is somebody of this army looking at the place right now?
+function sees(tm,x,y){for(const u of units)if(u.hp>0&&(u.team===tm)&&!u.chu&&dist(u.x,u.y,x,y)<(UD[u.type].sight||4)*T)return true;for(const b of blds)if(b.team===tm&&b.hp>0&&dist(b.x,b.y,x,y)<(BD[b.type].sight||4)*T)return true;return false}
+const ground=(x,y,r=3)=>{NAVU=0;return nearestFree(Math.floor(x/T),Math.floor(y/T),r)};
+function place(tm,x,y){if(x<T||y<T||x>WW-T||y>WH-T)return'Outside the battlefield';if(!sees(tm,x,y))return'No eyes on this place: send a unit or a drone there first';
+ if(blds.some(b=>b.type!=='wall'&&isFoe(tm,b.team)&&edgeDist(x,y,b)<CLEAR))return'Too close to enemy buildings';const s=ground(x,y);if(!s)return'No open ground here';return''}
+// anti-air the army knows about that reaches the drop
+function danger(tm,x,y){let n=0;for(const e of [...units,...blds]){if(!isFoe(tm,e.team)||e.hp<=0||!visTo(tm,e))continue;const w=(e.isB?BD:UD)[e.type].wpn;if(w&&w.aa&&dist(e.x,e.y,x,y)<(w.range+1.5)*T)n++}return n}
+function order(tm,i,x,y){const c=K[i];if(!c||cli())return false;const s=state(i,tm);if(s.s!=='ready'){say(tm,c.n+': '+s.why,1);return false}const w=place(tm,x,y);if(w){say(tm,w,1);return false}
+ pay(tm,-c.cost);st(tm).cd[i]=G.time+c.cd*(tm&&!HUM(tm)?1.35:1);
+ // it comes from the edge of the map behind its own base
+ const h=hqOf(tm)||{x:WW/2,y:WH/2};let dx=x-h.x,dy=y-h.y;if(Math.hypot(dx,dy)<9*T){dx=WW/2-h.x;dy=WH/2-h.y}const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;
+ const e=(p,d,m)=>d>1e-3?p/d:d<-1e-3?(p-m)/d:1e9,back=Math.max(9*SPD,Math.min(e(x,dx,WW),e(y,dy,WH))+5*T);// at least nine seconds to get there
+ const u=mkUnit('cargo',tm,x-dx*back,y-dy*back);u.alt=HGT;u.ang=u.tang=Math.atan2(dy,dx);u.tx=x;u.ty=y;u.di=i;u.cmd='strike';u.nd=0;u.out=0;u.cs=i===0?3:i===1?15:2;
+ if(!tm)toast(c.n+': plane on the way, '+Math.round(back/SPD)+' seconds');else if(HUM(tm))say(tm,c.n+': plane on the way, '+Math.round(back/SPD)+' seconds');
+ return true}
+// the plane (host or offline): it flies straight, the cargo leaves over the place, then it goes home over the other edge
+function fly(u,dt){const c=Math.cos(u.ang),s=Math.sin(u.ang);u.x+=c*SPD*dt;u.y+=s*SPD*dt;u.mv=true;u.bank=Math.sin(G.time*.7+u.id)*.03;
+ const a=(u.x-u.tx)*c+(u.y-u.ty)*s,n=u.cs,gap=(u.di===1?.42:u.di===0?1.5:2.0)*T;// how far it is past the place
+ while(u.nd<n&&a>=(u.nd-(n-1)/2)*gap-1.2*T){exit(u,u.nd,c,s,gap);u.nd++}
+ if(u.nd>=n&&!u.out)u.out=1;
+ if(u.x<-6*T||u.y<-6*T||u.x>WW+6*T||u.y>WH+6*T){if(u.nd>=n||a>0)removeUnit(u)}}
+function exit(u,k,c,s,gap){const o=(k-(u.cs-1)/2)*gap+(u.di===1?(R()-.5)*.7*T:0),w=u.di===1?(((k%3)-1)*.85+(R()-.5)*.6)*T:(k%2?.3:-.3)*T,tx=u.tx+c*o-s*w,ty=u.ty+s*o+c*w,q=ground(tx,ty,8),bx=u.x-c*1.1*T,by=u.y-s*1.1*T;if(!q)return;
+ const inT=Math.floor(tx/T)===q[0]&&Math.floor(ty/T)===q[1],gx=inT?tx:(q[0]+.5)*T,gy=inT?ty:(q[1]+.5)*T;
+ if(u.di===0){(G.crt=G.crt||[]).push({id:nextId++,tm:u.team,v:600,x:bx,y:by,x0:bx,y0:by,x1:gx,y1:gy,t:0,d:3.6,h:HGT-.2,alt:HGT-.2,g:0});return}
+ const ty_=K[u.di].load[u.di===1?Math.floor(k/5):k],m=mkUnit(ty_,u.team,bx,by);m.ang=m.tang=u.ang;m.alt=HGT-.2;m.chu=1;m.ch={x0:bx,y0:by,x1:gx,y1:gy,t:0,d:(u.di===1?3.6:3.3)+R()*(u.di===1?1.3:.4),h:HGT-.2};
+ if(u.di===1){if(k%5===0)u.sqn=m.team+'.'+m.id;m.sq=u.sqn}m.path=[];m.cmd='idle'}
+const drop=(o,q)=>{const f=Math.min(1,q.t/q.d),e=1-(1-f)*(1-f);o.x=q.x0+(q.x1-q.x0)*e;o.y=q.y0+(q.y1-q.y0)*e;o.alt=q.h*(f<.12?1-f*1.7:(1-.204)*(1-(f-.12)/.88));return f>=1};
+function fall(u,dt){const q=u.ch;u.cd-=dt;u.mv=false;if(!q){u.chu=0;u.alt=0;return}q.t+=dt;u.path=[];if(!drop(u,q))return;
+ u.chu=0;u.ch=null;u.alt=0;u.gx=u.x;u.gy=u.y;u.lx=u.x;u.ly=u.y;u.stuck=0;
+ if(u.team&&!HUM(u.team))withAI(u.team,()=>{if(AIS[u.team].adA){u.hunt=true;aiHunt(u)}else aiNewUnit(u)})}
+// crates: they lie on the ground until somebody fetches them; near your own buildings your people do it by themselves
+let cT=0;
+function crates(dt){const L=G.crt;if(!L||!L.length)return;for(let i=L.length-1;i>=0;i--){const c=L[i];if(!c.g){c.t+=dt;if(drop(c,c)){c.g=G.time||.01;c.alt=0}}else if(G.time-c.g>180)L.splice(i,1)}
+ cT-=dt;if(cT>0||cli())return;cT=.25;
+ for(let i=L.length-1;i>=0;i--){const c=L[i];if(!c.g)continue;let w=-1;
+  for(const u of units)if(u.hp>0&&!u.chu&&!isAir(u)&&!isNav(u)&&!u.gar&&dist(u.x,u.y,c.x,c.y)<u.r+.55*T){w=u.team;break}
+  if(w<0&&G.time-c.g>2&&!units.some(u=>u.hp>0&&isFoe(c.tm,u.team)&&!isAir(u)&&dist(u.x,u.y,c.x,c.y)<5*T)&&blds.some(b=>b.team===c.tm&&b.type!=='wall'&&edgeDist(c.x,c.y,b)<6*T))w=c.tm;
+  if(w<0)continue;L.splice(i,1);pay(w,c.v);
+  if(w===c.tm){say(w,'Supplies collected: +$'+c.v);if(!w)try{snd('cash')}catch(e){}}else{say(w,'Enemy supplies captured: +$'+c.v);say(c.tm,'The enemy took one of our crates',1)}}}
+// computer players: supplies when poor, soldiers and tanks behind their attack
+function brain(dt){if(cli()||CAMP)return;for(let k=1;k<NT;k++){const A=AIS[k];if(!A||A.dead||HUM(k))continue;const q=st(k);q.t=(q.t===undefined?40:q.t)-dt;if(q.t>0)continue;q.t=9+R()*7;const h=hqOf(k);if(!h||G.time<150)continue;
+  // without a radar no plane: the commander builds one as soon as he can
+  if(!has(k,'rad')){if(diff!=='easy'&&G.time>200&&tierOf(k)>=2&&has(k,'bar'))withAI(k,()=>{if(!AIB.some(e=>e[0]==='rad'))AIB.splice(1,0,['rad',...aiPos('rad',8,1),2])});continue}
+  const go=(i,x,y,att)=>{if(place(k,x,y))return false;A.adA=att;return order(k,i,x,y)};
+  const spot=(x,y,r)=>{for(let n=0;n<14;n++){const a=R()*6.283,d=(2+R()*r)*T,p=[x+Math.cos(a)*d,y+Math.sin(a)*d];if(!place(k,p[0],p[1])&&!danger(k,p[0],p[1]))return p}return null};
+  if(state(0,k).s==='ready'&&A.cred<2600){const p=spot(h.x,h.y,5);if(p&&go(0,p[0],p[1],0))continue}
+  if(diff==='easy')continue;
+  const att=units.filter(u=>u.team===k&&u.hunt&&u.hp>0&&!isAir(u)&&!isNav(u)&&!u.chu&&dist(u.x,u.y,h.x,h.y)>16*T);
+  for(const i of diff==='hard'?[2,1]:[1,2]){if(state(i,k).s!=='ready'||A.cred<K[i].cost+900)continue;let p=null,at=0;
+   if(att.length>=3){const m=att[Math.floor(R()*att.length)];p=spot(m.x,m.y,5);at=1}
+   if(!p&&units.some(u=>isFoe(k,u.team)&&!isAir(u)&&dist(u.x,u.y,h.x,h.y)<15*T)){p=spot(h.x,h.y,7);at=0}
+   if(p&&go(i,p[0],p[1],at))break}}}
+{const _u=update;update=function(dt){_u.apply(this,arguments);if(running&&G){crates(dt);if(!cli())brain(dt)}}}
+{const _k=kill;kill=function(e){const c=e&&e.type==='cargo'&&!e.isB?{x:e.x,y:e.y,alt:e.alt,a:e.ang,tm:e.team,n:e.cs-e.nd,di:e.di}:null,r=_k.apply(this,arguments);if(c){WR.push({x:c.x,y:c.y,alt:c.alt,a:c.a,tm:c.tm,t:0,r:0,v:SPD});if(!cli())say(c.tm,c.n>0?'Transport plane shot down with its cargo':'Transport plane shot down',1)}return r}}
+
+// ---------- pictures: canopies, crates, pallets, the falling wreck ----------
+const WR=[],FOLD=[],SEEN=new Map();let lastT=0;
+const mat=(R_,x,y,z,a,b)=>new Float32Array([R_[0]*a,R_[3]*a,R_[6]*a,0,R_[1]*b,R_[4]*b,R_[7]*b,0,R_[2]*a,R_[5]*a,R_[8]*a,0,x,y,z,1]);
+const put=(L,B,k,lod,part,M,tm)=>{const b=B(k,lod,part);if(b)L.push({key:'u_'+k,b:b.b,n:b.n,M,team:tm,k,lod,part})};
+const LN=1.35;// length of the lines for a canopy of size 1
+const isSee=(c)=>{if(c.tm===0)return true;const i=ti(Math.floor(c.x/T),Math.floor(c.y/T));return !!visible[i]};
+// n canopies over a load that hangs at height y
+function canopy(L,B,lod,x,y,z,s,n,op,sw,yaw,tm){const w=Math.max(.06,op),h=s*(1.35-.35*op);
+ for(let i=0;i<n;i++){const a=yaw+i/n*6.283,t=n>1?.40*op:0,Rm=m3_(rotM(a,0,0),m3_(rotM(0,-t,0),rotM(0,sw,sw*.7))),p=[Rm[1]*LN*h,Rm[4]*LN*h,Rm[7]*LN*h];
+  put(L,B,'chute',lod,'hull',mat(Rm,x+p[0],y+p[1],z+p[2],s*w,h),tm)}}
+function m3_(A,B){const o=new Array(9);for(let i=0;i<3;i++)for(let j=0;j<3;j++)o[i*3+j]=A[i*3]*B[j]+A[i*3+1]*B[3+j]+A[i*3+2]*B[6+j];return o}
+function draw(L,UL,UM,B,t,lod){if(!UM.chute)return;const dt=Math.max(0,Math.min(.1,t-lastT));if(t<lastT-1){SEEN.clear();FOLD.length=WR.length=0}lastT=t;
+ const now=new Set(),hang=(id,x,z,alt,sol,crate,yaw,tm)=>{now.add(id);let q=SEEN.get(id);if(!q)SEEN.set(id,q={t0:t,snd:0});q.x=x;q.z=z;q.sol=sol;q.crate=crate;q.tm=tm;q.yaw=yaw;q.alt=alt;q.l=t;
+   const op=Math.max(0,Math.min(1,(t-q.t0-.28)/.55));if(op>0&&!q.snd){q.snd=1;if(!sol||id%4===0)play('chute',x*T,z*T,.5,sol?1.2:.9)}
+   if(op<=0)return;const sw=Math.sin(t*1.5+id)*.10*Math.min(1,alt);
+   if(sol)canopy(L,B,lod,x,alt+.27,z,.44,1,op,sw,yaw,tm);else if(crate)canopy(L,B,lod,x,alt+.34,z,.66,1,op,sw,yaw,tm);else canopy(L,B,lod,x,alt+.40,z,.66,3,op,sw*.4,yaw+.5,tm)};
+ for(const e of UL){const u=e.u;if(u.type==='cargo'){hear(u);continue}
+  if(u.chu&&u.alt>.02){const s=INF.has(u.type);hang(u.id,u.x/T,u.y/T,u.alt,s,0,u.ang,u.team);if(!s)put(L,B,'pallet',lod,'hull',mat(rotM(u.ang,0,0),u.x/T,u.alt-.066,u.y/T,1,1),u.team)}}
+ if(G.crt)for(const c of G.crt){if(!isSee(c)||!inViewP(c.x,c.y,160))continue;const X=c.x/T,Z=c.y/T,g=typeof wmGroundH==='function'?Math.max(0,wmGroundH(X,Z)):0;put(L,B,'crate',lod,'hull',mat(rotM(c.id*1.7,0,0),X,c.alt+g*(c.g?1:0),Z,1.15,1.15),c.tm);if(!c.g)hang(c.id,X,Z,c.alt,0,1,c.id,c.tm)}
+ // touched down: the cloth sinks to the side, stays a few seconds, then it is gone
+ for(const [id,q] of SEEN)if(!now.has(id)){SEEN.delete(id);if(q.alt<.5&&t-q.l<.6)for(let i=0;i<(q.sol||q.crate?1:3);i++){const a=q.yaw+2.2+i*2.1;FOLD.push({x:q.x,z:q.z,a,s:q.sol?.44:.66,t0:t,tm:q.tm,h:q.sol?.27:.40});}
+   if(q.alt<.5&&t-q.l<.6)for(let i=0;i<(q.sol?2:7);i++)addFx({k:'dust',x:q.x*T+(R()-.5)*(q.sol?10:30),y:q.z*T+(R()-.5)*(q.sol?10:26),r:(q.sol?4:8)+R()*4,life:.8+R()*.7,c:[.55,.50,.42],a:.28})}
+ for(let i=FOLD.length-1;i>=0;i--){const f=FOLD[i],e=t-f.t0;if(e>9||e<0){FOLD.splice(i,1);continue}const d=Math.min(1,e/1.5),k=d*d*(3-2*d),o=(.2+.75*k)*f.s,end=e>7.6?(e-7.6)/1.4:0,X=f.x+Math.cos(f.a)*o,Z=f.z+Math.sin(f.a)*o;
+  put(L,B,'chute',lod,'hull',mat(rotM(f.a,-.55*Math.sin(k*3.14),0),X,(LN*f.s+f.h)*(1-k)*(1-k)+.012-end*.05,Z,f.s*(1-.10*k)*(1-end*.5),f.s*(1-.93*k)),f.tm)}
+ for(let i=WR.length-1;i>=0;i--){const w=WR[i];w.t+=dt;w.v*=1-dt*.12;w.x+=Math.cos(w.a)*w.v*dt;w.y+=Math.sin(w.a)*w.v*dt;w.a+=dt*.35;w.r+=dt*(.5+w.t*.7);w.alt-=dt*(.35+w.t*1.15);
+  if(isVis(w.x,w.y)){for(let j=0;j<2;j++)if(R()<dt*26){dSmoke(w.x+(R()-.5)*20,w.y+(R()-.5)*20,Math.max(.1,w.alt),8,1,2.2,.2,.75);dFlame(w.x,w.y,Math.max(.1,w.alt),13)}}
+  if(w.alt<=.15){WR.splice(i,1);if(isVis(w.x,w.y)){explode(w.x,w.y,34,0);explode(w.x+20,w.y-14,24,0);snd('boom',w.x,w.y);decals.push({k:'sc',x:w.x,y:w.y,r:T*1.1,t:0,life:150})}continue}
+  if(!isVis(w.x,w.y))continue;const k=UM['cargo'+natSuf(w.tm)]?'cargo'+natSuf(w.tm):'cargo';put(L,B,k,lod,'hull',mat(rotM(w.a,-Math.min(.5,w.t*.28),w.r),w.x/T,w.alt,w.y/T,1,1),w.tm)}}
+const isVis=(x,y)=>{const a=Math.floor(x/T),b=Math.floor(y/T);return inb(a,b)&&!!visible[ti(a,b)]};
+// sound: one pass of the engines, started when the plane is near the middle of the picture
+function play(k,x,y,v,rate){try{return window.WM_PLAYS&&WM_PLAYS(k,x,y,v,rate)}catch(e){}}
+const HEARD=new WeakSet();
+function hear(u){if(HEARD.has(u)||!cam)return;const d=dist(u.x,u.y,cam.tx*T,cam.tz*T),c=(cam.tx*T-u.x)*Math.cos(u.ang)+(cam.tz*T-u.y)*Math.sin(u.ang);if(d<12*T&&c<11*T){HEARD.add(u);play('plane',cam.tx*T,cam.tz*T,.85,natOf(u.team)==='fed'?.94:natOf(u.team)==='con'?1.1:1)}}
+
+// ---------- choosing the place ----------
+let AIMI=-1,AIMP=null,bar=null;
+const css=document.createElement('style');css.textContent=`#powp{flex-direction:column;align-items:flex-start;overflow:auto;max-height:calc(100% - 60px)}#powp .pr{display:flex;gap:6px;flex:none}#powp .pc.pcsw{width:auto;align-self:stretch}
+#powp .pc.ad{position:relative;padding-left:58px;min-height:58px}#powp .pc.ad img{position:absolute;left:5px;top:50%;width:48px;height:48px;margin-top:-24px;border-radius:5px;object-fit:cover;background:#1a1e14}#powp .pc.ad b{white-space:nowrap}#powp .pc.ad em{font-style:normal;color:#f3e2a8;font-weight:800;font-size:11.5px;margin-right:4px}#powp .pc.ad span{display:inline;margin:0}
+#wmAdB{position:absolute;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:31;display:none;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:9px;background:rgba(18,23,16,.92);border:1px solid rgba(214,200,150,.35);color:#f3ecd2;font:600 13px Inter,system-ui,sans-serif;white-space:nowrap}
+#wmAdB.on{display:flex}#wmAdB button{min-width:44px;min-height:36px;border:0;border-radius:7px;background:#5a2c22;color:#ffe9dc;font:700 13px Inter,system-ui,sans-serif;padding:0 12px}#wmAdB.bad span{color:#ffb39a}@media (max-height:500px){#powp .pc.ad{width:152px;min-height:52px}#wmAdB{top:44px}}`;document.head.appendChild(css);
+function banner(t,bad){if(!bar){bar=document.createElement('div');bar.id='wmAdB';bar.setAttribute('role','status');bar.innerHTML='<span></span><button type="button">Cancel</button>';bar.querySelector('button').addEventListener('click',e=>{e.stopPropagation();cancel()});for(const n of ['pointerdown','pointerup','touchstart','touchend'])bar.addEventListener(n,e=>e.stopPropagation());document.getElementById('cv').parentNode.appendChild(bar)}
+ bar.classList.toggle('on',!!t);bar.classList.toggle('bad',!!bad);if(t)bar.querySelector('span').textContent=t}
+function cancel(){AIMI=-1;AIMP=null;banner('')}
+function begin(i){const s=state(i,0);if(s.s!=='ready'){toast(K[i].n+': '+s.why,1);return false}AIMI=i;AIMP=null;G.ptgt=null;G.paim=null;G.amove=false;G.targeting=null;sel=[];selB=null;if(placing)cancelPlace();updPanel();banner(K[i].n+': tap the drop zone');return true}
+function aimTap(w){const i=AIMI;if(AIMP&&dist(AIMP.x,AIMP.y,w.x,w.y)<T*1.8){const p=AIMP,bad=p.bad;if(bad){banner(bad,1);return}cancel();if(window.WM_DROPCLI&&WM_DROPCLI(i,p.x,p.y)){toast(K[i].n+' ordered');return}order(0,i,p.x,p.y);return}
+ const bad=place(0,w.x,w.y),d=bad?0:danger(0,w.x,w.y);AIMP={x:w.x,y:w.y,bad,d};banner(bad?bad:d?'Enemy anti-air covers this place! Tap again to risk it':'Tap again to send the plane',bad||d)}
+{const _t=tap;tap=function(sx,sy){if(G&&AIMI>=0){aimTap(groundAt(sx,sy));return}return _t.apply(this,arguments)}}
+{const _r=rightTap;rightTap=function(){if(G&&AIMI>=0){cancel();return}return _r.apply(this,arguments)}}
+{const _e=emitPowAim;emitPowAim=function(P,t){_e.apply(this,arguments);
+ for(const u of units)if(u.type==='cargo'&&u.team===0&&!u.out&&u.hp>0)zone(P,u.tx,u.ty,u.ang,u.di,t,[.62,.86,.45],.55);
+ if(AIMI>=0&&AIMP){const p=AIMP,h=hqOf(0)||{x:WW/2,y:WH/2};let dx=p.x-h.x,dy=p.y-h.y;if(Math.hypot(dx,dy)<9*T){dx=WW/2-h.x;dy=WH/2-h.y}zone(P,p.x,p.y,Math.atan2(dy,dx),AIMI,t,p.bad?[1,.35,.25]:p.d?[1,.72,.25]:[.55,.95,.45],.9)}}}
+function zone(P,x,y,a,i,t,c,al){const L=i===1?3.2:2.2;pflat(P,x/T,.04,y/T,L,1.35,a,c[0],c[1],c[2],al,4);for(let k=0;k<3;k++){const f=((t*.7+k/3)%1)*2-1;pflat(P,(x+Math.cos(a)*f*L*T)/T,.045,(y+Math.sin(a)*f*L*T)/T,.16,.16,a,c[0],c[1],c[2],al*(1-Math.abs(f)),2)}}
+
+// ---------- the cards in the powers panel ----------
+function ui(pp){let r=pp.querySelector('.adr');if(!r){r=document.createElement('div');r.className='pr adr';r.innerHTML='<div class="ph">Air drops</div>'+K.map((c,i)=>`<button type="button" class="pc ad" data-ad="${i}"><img alt="" src="assets/tex/ad_${c.k}.jpg"><b>${c.n}</b><i>${c.d}</i><em>$${c.cost}</em> <span></span></button>`).join('');const s=pp.querySelector('.pcsw');pp.insertBefore(r,s||null);
+  r.addEventListener('click',e=>{const b=e.target.closest('[data-ad]');if(!b)return;e.stopPropagation();if(begin(+b.dataset.ad)&&window._powClose)_powClose()})}
+ K.forEach((c,i)=>{const s=state(i,0),el=r.querySelector('[data-ad="'+i+'"]'),l=s.s==='ready'?'Ready':s.why,sp=el.querySelector('span');if(sp.textContent!==l)sp.textContent=l;el.classList.toggle('ready',s.s==='ready');el.classList.toggle('wait',s.s!=='ready')})}
+setInterval(()=>{if(AIMI>=0&&(!running||!G))cancel()},700);
+window.WM_DROP={K,state,conds,order,place,danger,fly,fall,draw,ui,begin,cancel,st,flying,aim:()=>AIMI,WR,FOLD};
 })();
 let glOK=false;try{glOK=WM_FORCE2D?false:initGL()}catch(err){console.error(err);glOK=false}if(!glOK)glOK=enable2D();try{if(glOK){buildModels();buildUnitModels2();buildBuildingModels2();buildNavyModels();buildLevelModels();buildMoreModels();enhanceModels();buildArtModels();buildRealModels();buildAADModels();buildKitModels()}}catch(err){console.error(err);glOK=IS2D}
 genMap();showStart();requestAnimationFrame(loop);
