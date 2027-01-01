@@ -2865,7 +2865,7 @@ function render(){
  const D=BAT.dyn,P=BAT.pt,A=BAT.ptA,GH=BAT.ghost;D.n=P.n=A.n=GH.n=0;
  if(!MODL)buildLOD();MD=cam.dist>12.5?MODL:MOD; staticBlds(t);emitOils(D,P,t);emitPowAim(P,t);
  for(const b of blds){if(!inViewP(b.x,b.y,160)||!visTo(0,b))continue;const X=b.tx,Z=b.ty,tm=b.team,an=b.anim;let sy=1;if(b.born!==undefined&&t-b.born<1.4)sy=Math.max(.02,(t-b.born)/1.4);
-  if(sy<1)emit(D,MOD[bm(b.type)+tm],X,0,Z,0,1,0,0,0,sy,1,1);if(b.type!=='wall')pflat(P,X+b.w/2,.011,Z+b.h/2,b.w*.6,b.h*.6,0,0,0,0,.3,2);
+  if(sy<1&&!(window.WM_REAL&&WM_REAL(b)))emit(D,MOD[bm(b.type)+tm],X,0,Z,0,1,0,0,0,sy,1,1);if(b.type!=='wall')pflat(P,X+b.w/2,.011,Z+b.h/2,b.w*.6,b.h*.6,0,0,0,0,.3,2);
   const anc=ANCH[b.type];if(anc&&sy===1){if(b.lv>=3)emit(D,MOD['sat'+tm],X+anc[0]-.3,anc[1],Z+anc[2]-.15,an*.3)}
   if(sy<1)continue;const rc=b.rc?Math.max(0,3-(t-b.rc)*25):0;
   if(b.type==='tur')emit(D,MOD['turT'+tm],X+.5,.31,Z+.5,b.tang,1,-rc*.04);
@@ -2945,8 +2945,7 @@ function drawHud(){hx.setTransform(DPR,0,0,DPR,0,0);hx.clearRect(0,0,W,H);
  if(box){hx.strokeStyle='#7fd36b';hx.lineWidth=1.5;hx.fillStyle='rgba(127,211,107,.1)';const x=Math.min(box.x0,box.x1),y=Math.min(box.y0,box.y1);hx.fillRect(x,y,Math.abs(box.x1-box.x0),Math.abs(box.y1-box.y0));hx.strokeRect(x,y,Math.abs(box.x1-box.x0),Math.abs(box.y1-box.y0))}}
 function renderMini(){
  mx.drawImage(miniBg,0,0);
- for(let i=0;i<N;i++){if(ore[i]&&explored[i]){mx.fillStyle=gem[i]?'#4fc6ff':'#e0b23a';mx.fillRect((i%MW)*2,((i/MW)|0)*2,2,2)}}
- mx.fillStyle=wmDarkMap()?'#000':'rgba(8,10,18,.60)';for(let i=0;i<N;i++){if(!explored[i])mx.fillRect((i%MW)*2,((i/MW)|0)*2,2,2)}
+ {let f=renderMini.f;if(!f||f.c.width!==MW||f.c.height!==MH){const c=document.createElement('canvas');c.width=MW;c.height=MH;const g=c.getContext('2d',{willReadFrequently:true}),d=g.createImageData(MW,MH);f=renderMini.f={c,g,d,u:new Uint32Array(d.data.buffer)}}const U=f.u,dk=wmDarkMap()?0xff000000:0x99120a08;for(let i=0;i<N;i++)U[i]=!explored[i]?dk:ore[i]?(gem[i]?0xffffc64f:0xff3ab2e0):0;f.g.putImageData(f.d,0,0);const q=mx.imageSmoothingEnabled;mx.imageSmoothingEnabled=false;mx.drawImage(f.c,0,0,MW*2,MH*2);mx.imageSmoothingEnabled=q}
  for(const b of blds){if(!visTo(0,b))continue;mx.fillStyle=COL[b.team].m;mx.fillRect(b.tx*2,b.ty*2,b.w*2,b.h*2)}
  for(const u of units){if(!visTo(0,u))continue;mx.fillStyle=u.team?(u.team===1?'#ff7a66':COL[u.team].l):'#8fc8ff';const s=isAir(u)?3:2;mx.fillRect(u.x/T*2-s/2,u.y/T*2-s/2,s,s)}
  if(camCorners.length){mx.strokeStyle='#fff';mx.lineWidth=1;mx.beginPath();camCorners.forEach((p,i)=>{const x=Math.max(-2,Math.min(MW*2+2,p.x/T*2)),y=Math.max(-2,Math.min(MH*2+2,p.y/T*2));i?mx.lineTo(x,y):mx.moveTo(x,y)});mx.closePath();mx.stroke()}}
@@ -5633,7 +5632,7 @@ window.__WM&&(window.__WM.is2D=()=>IS2D);
 
 // ===== Milestone 1: Quick Battle (Desert Frontier), HQ radar, base roads, track animation,
 //       camera reset, Settings & diagnostics, fallback reason/retry, WebGL context-loss recovery =====
-var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2027.01.01-M32T',QB_ON=false,WM_2D_REASON='';
+var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2027.01.01-M33T',QB_ON=false,WM_2D_REASON='';
 const QB_SEED=40812;   // fixed map seed: every Quick Battle uses the same Desert Frontier map
 (function(){
 // ---------- deterministic map for Quick Battle ----------
@@ -5768,17 +5767,40 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
  if(!WM_FORCE2D)try{const n=+(sessionStorage.getItem('wm_r3d')||0);if(n<5){sessionStorage.setItem('wm_r3d',String(n+1));WM_2D_REASON='3D graphics did not start yet — retrying automatically…';setTimeout(()=>location.reload(),[1500,3000,5000,8000,12000][n])}else WM_2D_REASON='The phone is not giving the game its 3D graphics right now. Close the game and all its Safari tabs completely, wait a few seconds, then open it again.'}catch(e){}
  return _e2()}}
 {const _ig=initGL;initGL=function(){const r=_ig();if(r)try{sessionStorage.removeItem('wm_r3d')}catch(e){}return r}}
+// ===== Flight recorder: what happened just before the game stopped? Stays on the phone; the player can copy it from the menu. =====
+window.WM_DIA=(function(){const K='wm_diary',B='wm_badend',get=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+ const old=get(K);let bad=null;
+ // the battle was on the screen and the page never said goodbye: the phone closed it. Or the game itself wrote down why it stopped.
+ if(old&&old.run&&(old.open||old.why)){bad=Object.assign({},old,{why:old.why||'the phone closed the page without a word'});const L=(get(B)||[]).filter(x=>Date.now()-x.at<6*864e5);L.push(bad);set(B,L.slice(-4))}
+ const SEEN=new Set(),S={b:WM_BUILD,at:Date.now(),open:1,run:0,ev:[]};
+ const note=t=>{S.ev.push(Math.round((Date.now()-S.at)/1000)+'s '+t);if(S.ev.length>24)S.ev.splice(4,1);set(K,S)};
+ const beat=()=>{const on=typeof running!=='undefined'&&running&&typeof G!=='undefined'&&G;S.run=on?1:0;if(on){S.g=Math.round(G.time);S.map=(CITY_ON?'city':MTH)+' '+MW+'x'+MH;S.nat=typeof natOf==='function'?natOf(0):'';for(const b of blds)if(b.team===0&&!SEEN.has(b.id)){SEEN.add(b.id);if(S.g>2)note('built '+b.type)}S.u=units.length;S.h=blds.length;S.gfx=WM_BAB?WM_BAB.state:'';try{const E=window.WM_BCV;S.px=E?E.width+'x'+E.height:'';S.fps=WM_BAB&&Math.round(WM_BAB.fps||0);S.tex=window.WM_TEXN?WM_TEXN():0}catch(e){}}S.beat=Date.now();set(K,S)};
+ setInterval(beat,2500);addEventListener('pagehide',()=>{if(!S.why)S.open=0;beat()});addEventListener('pageshow',()=>{if(!S.why){S.open=1;set(K,S)}});
+ document.addEventListener('visibilitychange',()=>{if(S.why)return;note(document.hidden?'screen left':'screen back');S.open=document.hidden?0:1;set(K,S)});
+ addEventListener('error',e=>note('error '+(e.message||'').slice(0,160)+' @'+(e.lineno||0)+':'+(e.colno||0)));addEventListener('unhandledrejection',e=>note('promise '+String(e.reason&&e.reason.message||e.reason).slice(0,160)));
+ const stop=w=>{S.why=w;beat();note('STOP '+w)};
+ const text=()=>{const L=get(B)||[];return'Overmarch report\n'+navigator.userAgent.replace(/^Mozilla\/5.0 /,'')+'\nscreen '+screen.width+'x'+screen.height+' x'+devicePixelRatio+' window '+innerWidth+'x'+innerHeight+(navigator.standalone?' app':'')+'\n'+L.map(x=>'---\n'+x.b+' '+new Date(x.at).toLocaleString()+'\nstopped: '+x.why+'\nbattle '+(x.map||'?')+' '+(x.nat||'')+' at '+(x.g||0)+'s, units '+(x.u||0)+', buildings '+(x.h||0)+', graphics '+(x.gfx||'')+' '+(x.px||'')+' fps '+(x.fps||0)+' pictures '+(x.tex||0)+'\n'+(x.ev||[]).join('\n')).join('\n')};
+ function show(){let d=document.getElementById('wmdia');if(d){d.remove()}d=document.createElement('div');d.id='wmdia';d.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(6,8,11,.94);color:#e9e4d8;display:flex;flex-direction:column;gap:10px;padding:14px max(16px,env(safe-area-inset-right)) 14px max(16px,env(safe-area-inset-left));font:500 13px/1.45 ui-monospace,Menlo,monospace';
+  const p=document.createElement('pre');p.style.cssText='flex:1;overflow:auto;white-space:pre-wrap;word-break:break-word;margin:0;-webkit-user-select:text;user-select:text';p.textContent=text();const r=document.createElement('div');r.style.cssText='display:flex;gap:10px';
+  const mk=(t,f)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.style.cssText='min-height:44px;flex:1;border:1px solid #f0b43c;border-radius:10px;background:#1a1e24;color:#f0b43c;font:600 15px Inter,system-ui,sans-serif';b.onclick=()=>f(b);return b};
+  r.append(mk('Copy report',b=>{const ok=()=>{b.textContent='Copied'};try{navigator.clipboard.writeText(p.textContent).then(ok,()=>{const s=getSelection(),a=document.createRange();a.selectNodeContents(p);s.removeAllRanges();s.addRange(a);b.textContent='Press and hold the text to copy'})}catch(e){b.textContent='Press and hold the text to copy'}}),mk('Delete',()=>{try{localStorage.removeItem(B)}catch(e){}d.remove();const c=document.getElementById('wmdiab');if(c)c.remove()}),mk('Close',()=>d.remove()));d.append(p,r);document.body.appendChild(d)}
+ // a small line on the menu, only after a battle that stopped by itself
+ const line=()=>{const st=document.getElementById('card'),L=get(B)||[];if(!st||document.getElementById('wmdiab')||!L.some(x=>Date.now()-x.at<864e5)||typeof running!=='undefined'&&running)return;const b=document.createElement('button');b.id='wmdiab';b.type='button';b.textContent='The last battle stopped by itself · See report';b.style.cssText='position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));z-index:5;min-height:36px;padding:6px 12px;border:1px solid rgba(240,180,60,.55);border-radius:9px;background:rgba(12,14,18,.82);color:#f0c15c;font:600 12px Inter,system-ui,sans-serif';b.onclick=show;st.appendChild(b)};
+ addEventListener('load',()=>setTimeout(()=>{line();if(typeof showStart==='function'){const _s=showStart;showStart=function(){const r=_s.apply(this,arguments);setTimeout(line,60);return r}}},900));
+ // how often did it stop lately? Twice or more: the 3D view asks the phone for less memory (see WM_MEMS)
+ const N=(get(B)||[]).filter(x=>x.b===WM_BUILD&&Date.now()-x.at<864e5).length;
+ return{note,stop,show,text,line,bad,n:N}})();
 // The phone took the 3D view away (low memory): a fresh page is the only reliable way back. A mission or a Quick Battle starts again
 // by itself, without its film. After two losses close together it stops at the menu instead of looping.
-let RCV=0;window.WM_RECOVER=()=>{if(RCV||WM_CLOSING)return;RCV=1;let o={};try{o=JSON.parse(sessionStorage.getItem('wm_rcv')||'{}')||{}}catch(e){}
- const n=Date.now()-(o.t||0)<180000?(o.n||0)+1:1,inB=!!running;try{sessionStorage.setItem('wm_rcv',JSON.stringify({t:Date.now(),n,go:1,camp:inB&&typeof CAMP!=='undefined'&&CAMP?CAMP.id:0,qb:inB&&QB_ON?1:0}))}catch(e){}
+let RCV=0;window.WM_RECOVER=why=>{if(RCV||WM_CLOSING)return;RCV=1;try{if(running&&window.WM_SAVE)WM_SAVE.save('auto',1)}catch(e){}let o={};try{o=JSON.parse(sessionStorage.getItem('wm_rcv')||'{}')||{}}catch(e){}
+ const n=Date.now()-(o.t||0)<180000?(o.n||0)+1:1,inB=!!running;try{sessionStorage.setItem('wm_rcv',JSON.stringify({t:Date.now(),n,go:1,camp:inB&&typeof CAMP!=='undefined'&&CAMP?CAMP.id:0,qb:inB&&QB_ON?1:0,sv:inB&&!(window.WM_MP&&WM_MP.on)?1:0}))}catch(e){}
  const d=document.createElement('div');d.id='wmrcv';d.style.cssText='position:fixed;inset:0;z-index:2147483600;background:#0b0d10;color:#e9e4d8;display:grid;place-items:center;text-align:center;padding:24px;font:600 18px/1.5 Inter,system-ui,sans-serif';
- d.textContent=inB&&n<=2?'The phone ran low on memory. Restarting the battle\u2026':'The phone ran low on memory. Restarting the game\u2026';document.body.appendChild(d);
+ d.textContent=(why||'The phone ran low on memory.')+(inB&&n<=2?' Restarting the battle\u2026':' Restarting the game\u2026');document.body.appendChild(d);
  const go=()=>{if(document.hidden){document.addEventListener('visibilitychange',go,{once:true});return}setTimeout(()=>location.reload(),1500)};go()};
 let WM_CLOSING=false;addEventListener('pagehide',()=>{WM_CLOSING=true},true);addEventListener('pageshow',()=>{WM_CLOSING=false});
 addEventListener('load',()=>{let o=null;try{o=JSON.parse(sessionStorage.getItem('wm_rcv')||'null')}catch(e){}if(!o||!o.go||IS2D)return;o.go=0;try{sessionStorage.setItem('wm_rcv',JSON.stringify(o))}catch(e){}
- if(Date.now()-o.t>120000)return;if(o.n>2||!(o.camp||o.qb)){setTimeout(()=>toast(o.n>2?'The phone keeps running low on memory. Close other apps and Safari tabs, then try again.':'The game restarted because the phone ran low on memory.',1),1200);return}
- setTimeout(()=>{if(running)return;if(window.WM_SAVE&&WM_SAVE.recover(o.t))return;window.WM_NOCINE=1;try{o.camp?window.WM_CAMPGO(o.camp):window.__WM.quickBattle()}catch(e){console.error('resume',e)}setTimeout(()=>{window.WM_NOCINE=0},4000)},1200)});
+ if(Date.now()-o.t>120000)return;if(o.n>2||!(o.camp||o.qb||o.sv)){setTimeout(()=>toast(o.n>2?'The phone keeps running low on memory. Close other apps and Safari tabs, then try again.':'The game restarted because the phone ran low on memory.',1),1200);return}
+ setTimeout(()=>{if(running)return;if(window.WM_SAVE&&WM_SAVE.recover(o.t))return;if(!o.camp&&!o.qb)return;window.WM_NOCINE=1;try{o.camp?window.WM_CAMPGO(o.camp):window.__WM.quickBattle()}catch(e){console.error('resume',e)}setTimeout(()=>{window.WM_NOCINE=0},4000)},1200)});
 // give the 3D graphics memory back as soon as the page closes, so reopening the game finds a free context
 addEventListener('pagehide',()=>{try{const x=!IS2D&&gl&&gl.getExtension&&gl.getExtension('WEBGL_lose_context');if(x)x.loseContext()}catch(e){}});
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
@@ -6695,7 +6717,7 @@ function hook(g){if(g.__wg)return;g.__wg=1;let unit=0,align=4;const bound=new Ma
  g.activeTexture=u=>{unit=u-g.TEXTURE0;at(u)};g.bindTexture=(t,x)=>{if(t===g.TEXTURE_2D)bound.set(unit,x);bt(t,x)};
  g.pixelStorei=(p,v)=>{if(p===g.UNPACK_ALIGNMENT)align=v;ps(p,v)};
  g.texImage2D=function(...a){ti(...a);try{if(a[0]!==g.TEXTURE_2D||a[1]!==0)return;const tx=bound.get(unit);if(!tx)return;let m=TXM.get(tx);if(!m){m={ver:0,wrap:g.REPEAT,mip:false};TXM.set(tx,m)}
-  if(a.length>=9){const [, , ifmt,w,h, ,fmt,type,px]=a;m.src=null;m.w=w;m.h=h;m.fmt=fmt;m.type=type;m.data=px?(px.slice?px.slice():px):null;m.align=align;m.depth=fmt===g.DEPTH_COMPONENT;m.float=type!==g.UNSIGNED_BYTE}
+  if(a.length>=9){const [, , ifmt,w,h, ,fmt,type,px]=a;m.src=null;m.w=w;m.h=h;m.fmt=fmt;m.type=type;if(px&&px.set&&m.data&&m.data.length===px.length&&m.data.constructor===px.constructor)m.data.set(px);else m.data=px?(px.slice?px.slice():px):null;m.align=align;m.depth=fmt===g.DEPTH_COMPONENT;m.float=type!==g.UNSIGNED_BYTE}
   else{const src=a[5];m.data=null;m.src=src;m.w=src.naturalWidth||src.videoWidth||src.width;m.h=src.naturalHeight||src.videoHeight||src.height;m.fmt=a[3];m.float=false;m.depth=false}
   m.ver++}catch(e){}};
  g.texParameteri=(t,p,v)=>{tp(t,p,v);if(t===g.TEXTURE_2D){const tx=bound.get(unit),m=tx&&TXM.get(tx);if(m){if(p===g.TEXTURE_WRAP_S)m.wrap=v;if(p===g.TEXTURE_MIN_FILTER)m.minf=v}}};
@@ -7005,7 +7027,7 @@ const DBG=((location.search.match(/bdbg=([\w,]+)/)||[])[1]||'').split(',');
 // phones: 1K model textures and at most 2x pixel density keep GPU memory well inside what iOS allows a web page
 const PHONE=(()=>{try{return matchMedia('(pointer:coarse)').matches}catch(e){return false}})();
 const TSB=t=>(window.WM_SAFE||PHONE)&&!/[?&]bdbg=hires/.test(location.search)?1024:t;// lighter graphics: 1024 files, drawn at 512 (see the texture limit set on the engine)
-const DPRB=()=>Math.min(DPR,window.WM_SAFE?1.5:PHONE?Math.max(2,Math.min(3,Math.sqrt(2.3e6/Math.max(1,W*H)))):3);
+const WM_MEMS=window.WM_DIA?Math.min(2,WM_DIA.n):0;const DPRB=()=>Math.min(DPR,window.WM_SAFE?1.5:PHONE?Math.max(WM_MEMS?1.5:2,Math.min(3,Math.sqrt((WM_MEMS>1?1.5e6:WM_MEMS?1.9e6:2.3e6)/Math.max(1,W*H)))):3);
 const LOG=(...a)=>{try{console.log('[bab]',...a)}catch(e){}};
 
 // ---------- 1. keep CPU copies of what the game uploads to WebGL (static geometry, data textures) ----------
@@ -7093,7 +7115,7 @@ async function boot(){
  await LIBS;if(FAILED)return;
  bcv=document.createElement('canvas');bcv.id='bcv';bcv.setAttribute('aria-hidden','true');bcv.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none;touch-action:none';
  cv.parentNode.insertBefore(bcv,cv);bcv.width=2;bcv.height=2; // sized on the first battle frame (the menu shows still art)
- bcv.addEventListener('webglcontextlost',e=>{e.preventDefault();fail(new Error('the phone released the 3D view (memory)'));try{WM_RECOVER()}catch(err){}},false);
+ bcv.addEventListener('webglcontextlost',e=>{e.preventDefault();try{WM_DIA.stop('the phone took the 3D view away')}catch(err){}fail(new Error('the phone released the 3D view (memory)'));try{WM_RECOVER()}catch(err){}},false);
  window.WM_BCV=bcv;engine=new BABYLON.Engine(bcv,false,{preserveDrawingBuffer:false,stencil:true,antialias:false,alpha:false,powerPreference:'high-performance',doNotHandleContextLost:true},false);addEventListener('pagehide',()=>{try{engine&&engine.dispose()}catch(e){}});
  // lighter graphics (p_safe.js): every picture texture is drawn at most 512 pixels wide (render targets and shadows have their own limit)
  if(window.WM_SAFE)try{const c=engine.getCaps();c.maxTextureSize=Math.min(c.maxTextureSize,512)}catch(e){}
@@ -7551,7 +7573,7 @@ let terMesh=null,terVer=-1,watMesh=null,capVer={};
 function capOf(tx){return tx?TXM.get(tx):null}
 function syncTerrainTextures(){
  for(const [k,tx,o] of [['Sp',TEX.sp,{}],['Hm',TEX.hm,{}],['Wm',TEX.wm,{}],['Dc',WM_DC,{}],['Det',TEX.det,{rep:1,mip:1}]]){const c=capOf(tx);
-  if(c&&(c.data||c.src)&&(!TT[k]||TT[k]._wmc!==c||TT[k]._wmv!==c.ver)){if(TT[k])TT[k].dispose();TT[k]=rawTex(c,o);if(TT[k]){TT[k]._wmc=c;TT[k]._wmv=c.ver}if(k==='Det'&&TT[k])NZT=TT[k]}}
+  if(c&&(c.data||c.src)&&(!TT[k]||TT[k]._wmc!==c||TT[k]._wmv!==c.ver)){if(k==='Dc'&&TT[k]&&TT[k]._wmc===c&&c.data instanceof Uint8Array&&TT[k]._ww===c.w&&TT[k]._wh===c.h&&TT[k].update){TT[k].update(c.data);TT[k]._wmv=c.ver;continue}if(TT[k])TT[k].dispose();TT[k]=rawTex(c,o);if(TT[k]){TT[k]._wmc=c;TT[k]._wmv=c.ver;TT[k]._ww=c.w;TT[k]._wh=c.h}if(k==='Det'&&TT[k])NZT=TT[k]}}
  {const h=capOf(TEX.hm),w=capOf(TEX.wm);const key=h&&w&&h.data&&w.data?h.ver+':'+w.ver+':'+h.w+'x'+h.h:'';
   if(key&&TT._hwk!==key&&h.w===w.w&&h.h===w.h){const n=h.w*h.h,d=new Uint8Array(n*4);for(let i=0;i<n;i++){d[i*4]=h.data[i];d[i*4+1]=w.data[i];d[i*4+3]=255}
    if(TT.HW)TT.HW.dispose();TT.HW=new BABYLON.RawTexture(d,h.w,h.h,BABYLON.Constants.TEXTUREFORMAT_RGBA,scene,false,false,BABYLON.Texture.BILINEAR_SAMPLINGMODE);TT.HW.wrapU=TT.HW.wrapV=BABYLON.Texture.CLAMP_ADDRESSMODE;TT._hwk=key}}
@@ -7874,8 +7896,8 @@ const SHP=['pat_fed','cannon_fed','flak_fed','drone_fed','dep_fed','drone_con','
 for(const k of SHP){NRM.add(k);ORM.set(k,k+'_o')}
 function sharedPaint(M){for(const k of SHP){const q=k.slice(0,-4);if(!M[k]&&M[q])M[k]=Object.create(M[q])}}
 function models(t){const D=TEXR_SH.data;if(!D)return;const M=D.M,UM=D.UM;sharedPaint(M);try{tornRuins(D)}catch(e){if(!window.__tr){window.__tr=1;console.warn('[ruins]',e)}}try{srcSweep()}catch(e){}
- for(const b of blds){const k=D.keyOf(b);if(!M[k]||!M[k].base||!visTo(0,b)||!inViewP(b.x,b.y,T*9))continue;if(b.born!==undefined&&t-b.born<1.4)continue;
-  put(group('b|'+k+'|'+b.team,geo('b|'+k,M[k].base),bMat(k,M[k].mr,b.team)),trs(b.tx,0,b.ty,0),bDmg(b));try{lvlDraw(b,t)}catch(e){if(!window.__lv){window.__lv=1;console.warn('[levels]',e)}}}
+ for(const b of blds){const k=D.keyOf(b);if(!M[k]||!M[k].base||!visTo(0,b)||!inViewP(b.x,b.y,T*9))continue;let up=0;if(b.born!==undefined&&b.born!==null&&t-b.born<1.4){const q=Math.max(0,(t-b.born)/1.4);up=-(1-q*(2-q))*(wmBH(b)+.35)}
+  put(group('b|'+k+'|'+b.team,geo('b|'+k,M[k].base),bMat(k,M[k].mr,b.team)),trs(b.tx,up,b.ty,0),bDmg(b));if(up<0)continue;try{lvlDraw(b,t)}catch(e){if(!window.__lv){window.__lv=1;console.warn('[levels]',e)}}}
  for(const h of TEXR_SH.wg.heads(t)){const m=M[h.key];if(!m||!m.head||!inViewP(h.off[0]*T,h.off[2]*T,T*8))continue;put(group('h|'+h.key+'|'+h.team,geo('h|'+h.key,m.head),bMat(h.key,m.mr,h.team)),trs(h.off[0],h.off[1],h.off[2],h.off[3]),h.dm)}
  if(CITY_ON)try{dohaDraw()}catch(e){if(!window.__dd){window.__dd=1;console.warn('[doha]',e)}}
  try{nfMesh(t,D)}catch(e){if(!window.__nm){window.__nm=1;console.warn('[nation] moving parts',e)}}
@@ -7979,7 +8001,7 @@ async function loadScenery(extra){const names=extra||['oil_pump',...PROPS];const
  SCN.ok=Object.keys(SCN.m).length>0;SCN.use=null}
 
 function hsh(i){let x=(i*2654435761)>>>0;x^=x>>>15;x=Math.imul(x,2246822519)>>>0;x^=x>>>13;return (x>>>0)/4294967296}
-function syncScenery(){if(SCN.ok)ensurePack(MTH);const NAT=WM_NAT;if(!NAT||!NAT.a||!NAT.use)return;const tOk=MTH==='temperate'?gtrOk():sfirOk();if(SCN.use===NAT.use&&SCN.okWas===SCN.ok&&SCN.snt===WM_SNT&&SCN.tOk===tOk)return;SCN.use=NAT.use;SCN.okWas=SCN.ok;SCN.snt=WM_SNT;SCN.tOk=tOk;
+function syncScenery(){if(SCN.ok)ensurePack(MTH);const NAT=WM_NAT;if(!NAT||!NAT.a||!NAT.use)return;if(NAT.lite){WM_NATB();return}const tOk=MTH==='temperate'?gtrOk():sfirOk();if(SCN.use===NAT.use&&SCN.okWas===SCN.ok&&SCN.snt===WM_SNT&&SCN.tOk===tOk)return;SCN.use=NAT.use;SCN.okWas=SCN.ok;SCN.snt=WM_SNT;SCN.tOk=tOk;
  for(const g of GRP.keys())if(g.startsWith('n|')){const G=GRP.get(g);G.m.dispose();GRP.delete(g)}
  if(SCN.natMesh){SCN.natMesh.dispose();SCN.natMesh=null}if(SCN.firMesh){SCN.firMesh.dispose();SCN.firMesh=null}
  const th=MTH==='snow'?'snow':(MTH==='desert'?'desert':'temperate');const swap=SCN.ok&&th;const keep=[];let n=0;const placed=[],firs=[];
@@ -8541,7 +8563,7 @@ function gmFrame(dt){if(!GM.ok){if(FX&&FX.ok)gmInit();return}GM.t+=dt;if(GM.g!==
 {const _f=fxFrame;fxFrame=function(){_f();try{gmFrame(FXT)}catch(e){if(!GM.bad){GM.bad=1;GM.ok=false;console.warn('[marks]',e)}}}}
 const gmHard=(x,y)=>{const i=ti(Math.floor(x/T),Math.floor(y/T));return typeof RO!=='undefined'&&RO&&RO[i]===1};
 // the game's own marks come here first: [kind, x, y, size in pixels, heading]
-window.WM_TRKON=()=>fxOn()&&nwOn(); // the natural maps draw unbroken tracks of their own
+window.WM_REAL=b=>{const D=TEXR_SH.data;if(!ACTIVE||FAILED||!D||!D.M)return false;const m=D.M[D.keyOf(b)];return!!(m&&m.base)};window.WM_TEXN=()=>scene?scene.textures.length:0;window.WM_TRKON=()=>fxOn()&&nwOn(); // the natural maps draw unbroken tracks of their own
 window.WM_MARK=(k,x,y,r,a,o)=>{if(!GM.ok||!fxOn())return false;const X=x/T,Z=y/T,tx=Math.floor(X),tz=Math.floor(Z);if(!inb(tx,tz))return true;const wt=terr[ti(tx,tz)]===2&&!(typeof BRG!=='undefined'&&BRG&&BRG[ti(tx,tz)]);
  if(k==='sc'){if(wt)return true;const w=r/T*2,hard=gmHard(x,y);
   if(hard||w<1.35)gmAdd(Math.random()<.5?'s1':'s2',X,Z,w*1.5,w*1.5,rr(0,6.28),900,.9);
@@ -8711,8 +8733,8 @@ function snowFrame(dt){if(MTH!=='snow'||!FX||!FX.ok||!running){SNW.I=0;return}
 
 // ---------- 13. take over from the WebGL renderer once Babylon.js is ready ----------
 function activate(){ACTIVE=true;bcv.style.display='block';cv.style.opacity='0';resize()}
-{const _gp=gfxPasses;gfxPasses=function(t,GH,D,P,A){
- if(READY&&!FAILED){try{if(!ACTIVE)activate();frame(t,GH,D,P,A);return}catch(e){fail(e)}}
+let FE=0;{const _gp=gfxPasses;gfxPasses=function(t,GH,D,P,A){
+ if(READY&&!FAILED){try{if(!ACTIVE)activate();frame(t,GH,D,P,A);FE=0;return}catch(e){FE++;if(FE<4||FE%20===0){console.error('[bab] frame',e);WM_DIA.note('frame '+((e&&e.message)||e)+' '+String(e&&e.stack||'').split('\n').slice(0,4).join(' < ').replace(/https?:[^ ]*\//g,'').slice(0,260))}if(FE<50)return;if(WM_DIA.n<2&&WM_RECOVER){WM_DIA.stop('drawing error '+((e&&e.message)||e));WM_RECOVER('A drawing error stopped the battle.');return}fail(e)}}
  return _gp(t,GH,D,P,A)}}
 // the hidden WebGL canvas no longer needs a full-size drawing buffer while Babylon.js draws
 // in 3D mode the old renderer's canvas only feeds geometry: keep its drawing buffer tiny from the start (menu included) to save GPU memory on iPads
@@ -9089,7 +9111,7 @@ function twPicture(t){if(t.L.ds)return dvPicture(t);const L0=t.L,ru=!!L0.ru,P=t.
  // shade under cars and along the foot of the houses
  for(const [n,,,s,,ty,u,v,y] of twThings(t)){if(ty!==6&&ty!==7)continue;const l=n==='vil_cb2'?.86:ty===7?.52:.40,b=ty===7?.13:.20;g.save();g.translate(X(u),Y(v));g.rotate(y);g.scale(l*P,b*P);const e=g.createRadialGradient(0,0,.2,0,0,1.15);e.addColorStop(0,'rgba(12,12,14,.62)');e.addColorStop(.75,'rgba(12,12,14,.42)');e.addColorStop(1,'rgba(12,12,14,0)');g.fillStyle=e;g.fillRect(-1.2,-1.2,2.4,2.4);g.restore()}
  for(const c of HL){if(/^(gs|vi|vg|so|sc|cl)$/.test(c.tk))continue;const D=TWK[c.tk],zc=c.q===0?c.pv+c.ph-D[7]-D[6]/2:c.pv+D[7]+D[6]/2,a=D[5]/2,b=D[6]/2,cx=c.pu+c.pw/2;g.save();g.shadowColor='rgba(30,27,22,.50)';g.shadowBlur=.34*P;g.fillStyle='rgba(44,40,34,.62)';g.fillRect(X(cx-a+.05),Y(zc-b+.05),(2*a-.1)*P,(2*b-.1)*P);g.restore()}
- tx.hasAlpha=true;tx.update();tx.anisotropicFilteringLevel=8;tx.wrapU=tx.wrapV=0;return tx}
+ tx.hasAlpha=true;tx.update();twFree(tx);tx.anisotropicFilteringLevel=8;tx.wrapU=tx.wrapV=0;return tx}
 function twBuild(){for(const m of TWG.M){if(m.material&&m.material._tw){if(m.material.albedoTexture)m.material.albedoTexture.dispose();m.material.dispose()}m.dispose(false,false)}TWG.M=[];for(const p of TWG.P)p.m.dispose(false,false);TWG.P=[];TWG.k=TWN;TWG.nv=NWM.ver;if(!TWALL.length||!nwOn())return;const t0=performance.now();
  for(const t of TWALL){const L0=t.L,m=new BABYLON.Mesh('tw_street',scene),vd=new BABYLON.VertexData(),W2=L0.x1-L0.x0+2*TWM,H2=L0.y1-L0.y0+2*TWM,PP=[],NN=[],UU=[],II=[];for(let j=0;j<=H2;j++)for(let i=0;i<=W2;i++){const [x,z]=twW(t,L0.x0-TWM+i,L0.y0-TWM+j);PP.push(x,.0028,z);NN.push(0,1,0);UU.push(i/W2,1-j/H2);if(i<W2&&j<H2){const a=j*(W2+1)+i,b=a+1,c=a+W2+1,d=c+1;II.push(a,b,d,a,d,c)}}vd.positions=PP;vd.normals=NN;vd.uvs=UU;vd.indices=II;vd.applyToMesh(m,false);const q=pbr('tw_'+t.id,{rough:.94,env:.65});q._tw=1;q.albedoTexture=twPicture(t);q.useAlphaFromAlbedoTexture=true;q.transparencyMode=BABYLON.PBRMaterial.PBRMATERIAL_ALPHABLEND;q.specularIntensity=.25;q.disableDepthWrite=true;q.zOffset=-1.6;q.zOffsetUnits=-3.4;q.backFaceCulling=false;PLG(q).tint=[0,-1,0,0];m.material=q;m.receiveShadows=true;m.isPickable=false;m.alphaIndex=-4;m.freezeWorldMatrix();TWG.M.push(m);if(t.ham)continue;
   // the mast on its base
@@ -9127,6 +9149,7 @@ function twDust(c){if(!fxOn()||!inViewP(c.x,c.y,300))return;const D=TWK[c.tk],w=
 
 // ===================== Villages of the desert (map/desv.js): walled yards, market, palms, dirt roads, power lines =====================
 // what stands in them, worked out once: [model, x, z, size, turn, kind, u, v, turn on the plan]
+function twFree(tx){const c=tx.getContext().canvas;setTimeout(()=>{try{c.width=c.height=1}catch(e){}},50)}
 function dvThings(t){const L0=t.L,h=nlRnd(seed*53+t.id*389+17),L=[],ro=(u,v)=>twCell(t,u,v),add=(n,u,v,s,y,ty,d)=>{const [x,z]=twW(t,u,v);L.push([n,x,z,s,y+twA(t,u,v,d||0),ty,u,v,y])},hv=(x,y)=>ro(x+.5,y+.5)===2;
  const open=(u,v)=>{const [x,z]=twW(t,u,v),i=Math.floor(x),j=Math.floor(z);return inb(i,j)&&terr[ti(i,j)]<=1&&!ore[ti(i,j)]&&!(OILM&&OILM[ti(i,j)])&&!BASES.some(q=>Math.hypot(q[0]-x,q[1]-z)<10)};
  // clay walls round the yards: a house in the row is a piece of the wall, the gate looks to a street where there is one
@@ -9155,7 +9178,7 @@ function dvThings(t){const L0=t.L,h=nlRnd(seed*53+t.id*389+17),L=[],ro=(u,v)=>tw
  {const a=h()<.5?-1:1,cx=a>0?L0.x1+2.5:L0.x0-2.5,cy=(h()<.5?-1:1)*(3+h()*3);for(let k=0;k<13;k++)palm(cx+(h()+h()-1)*4,cy+(h()+h()-1)*3.2,.9)}
  return L}
 // the ground of a village: trodden sand, ruts, swept yards, beds of green, shade along walls and houses
-function dvPicture(t){const L0=t.L,P=44,ux=L0.x0-TWM,vy=L0.y0-TWM,w=L0.x1-L0.x0+2*TWM,h=L0.y1-L0.y0+2*TWM,tx=new BABYLON.DynamicTexture('tw'+t.id,{width:w*P,height:h*P},scene,true),g=tx.getContext(),r=nlRnd(seed*17+t.id*977+5),ro=(x,y)=>twCell(t,x,y),X=x=>(x-ux)*P,Y=y=>(y-vy)*P;g.clearRect(0,0,w*P,h*P);
+function dvPicture(t){const L0=t.L,P=PHONE?38:44,ux=L0.x0-TWM,vy=L0.y0-TWM,w=L0.x1-L0.x0+2*TWM,h=L0.y1-L0.y0+2*TWM,tx=new BABYLON.DynamicTexture('tw'+t.id,{width:w*P,height:h*P},scene,true),g=tx.getContext(),r=nlRnd(seed*17+t.id*977+5),ro=(x,y)=>twCell(t,x,y),X=x=>(x-ux)*P,Y=y=>(y-vy)*P;g.clearRect(0,0,w*P,h*P);
  const blob=(x,y,q,c,a)=>{const e=g.createRadialGradient(X(x),Y(y),0,X(x),Y(y),q*P);e.addColorStop(0,`rgba(${c},${a})`);e.addColorStop(.5,`rgba(${c},${a*.75})`);e.addColorStop(1,`rgba(${c},0)`);g.fillStyle=e;g.fillRect(X(x-q),Y(y-q),2*q*P,2*q*P)},each=(v,f)=>{for(let y=L0.y0;y<L0.y1;y++)for(let x=L0.x0;x<L0.x1;x++)if(ro(x,y)===v)f(x,y)};
  // feet and wheels have pressed the sand flat and pale
  for(const v of [1,2,5])each(v,(x,y)=>{for(let k=0;k<2;k++)blob(x+r(),y+r(),1.0+r()*.6,'196,166,124',v===1?.40:.30)});
@@ -9175,7 +9198,7 @@ function dvPicture(t){const L0=t.L,P=44,ux=L0.x0-TWM,vy=L0.y0-TWM,w=L0.x1-L0.x0+
  for(const c of twPl(t)){const D=TWK[c.tk],zc=c.q===0?c.pv+c.ph-D[7]-D[6]/2:c.pv+D[7]+D[6]/2,a=D[5]/2,b=D[6]/2,cx=c.pu+c.pw/2;g.save();g.shadowColor='rgba(44,31,19,.75)';g.shadowBlur=.34*P;g.fillStyle='rgba(74,55,36,.75)';g.fillRect(X(cx-a+.08),Y(zc-b+.08),(2*a-.16)*P,(2*b-.16)*P);g.restore()}
  // the road fades into the track that leads on
  g.save();g.globalCompositeOperation='destination-out';for(const s of [-1,1]){const k=s<0?L0.x0:L0.x1,e=g.createLinearGradient(X(k+s*TWM),0,X(k-s*.6),0);e.addColorStop(0,'rgba(0,0,0,1)');e.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=e;g.fillRect(X(s<0?k-TWM:k-.6),0,(TWM+.6)*P,h*P)}for(const s of [-1,1]){const k=s<0?L0.y0:L0.y1,e=g.createLinearGradient(0,Y(k+s*TWM),0,Y(k-s*.2));e.addColorStop(0,'rgba(0,0,0,1)');e.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=e;g.fillRect(0,Y(s<0?k-TWM:k-.2),w*P,(TWM+.2)*P)}g.restore();
- tx.hasAlpha=true;tx.update();tx.anisotropicFilteringLevel=8;tx.wrapU=tx.wrapV=0;return tx}
+ tx.hasAlpha=true;tx.update();twFree(tx);tx.anisotropicFilteringLevel=8;tx.wrapU=tx.wrapV=0;return tx}
 // dirt tracks: through the village, and from its ends to the nearest track of the map
 function dvPaths(r){const ms=r.out.filter(o=>o.w===1);for(const t of TWALL){const L=t.L;t.ends=[0,0,0,0];for(const [hz,a,f,e] of L.rd){const p=[];for(let k=f;k<=e+.01;k+=.8)p.push(twW(t,hz?k:a+1,hz?a+1:k));r.out.push({p,w:hz?1.05:.6,vil:1})}
   for(const [x,z,dx,dz,k] of twEnds(t)){const s=[x+dx*2,z+dz*2],C=[];for(const o of ms)for(let i=0;i<o.p.length;i+=2){const q=o.p[i],d=Math.hypot(q[0]-s[0],q[1]-s[1]),f=(q[0]-s[0])*dx+(q[1]-s[1])*dz;if(d>3&&!twIn(q[0],q[1],1))C.push([d-(f>0?f*.55:0),q])}C.sort((a,b)=>a[0]-b[0]);if(!C.length)continue;const m=twLay(s,C[0][1]);if(!m||m.length<4)continue;const D=[[x-dx*.5,z-dz*.5],[x,z],[x+dx,z+dz],...m];
@@ -9221,7 +9244,7 @@ var WM_DC=null,WM_NAT=null,WM_DCB=null;
 (function(){
 
 // ---------- ground decal mask: R = road, G = base pad, B = road (wide blur, finds the centre line) ----------
-const DR=8;let dcSig='';
+const DR=8;let dcSig='',DCS=null;
 function boxBlur(src,w,h,r){const tmp=new Float32Array(w*h),out=new Float32Array(w*h),k=1/(2*r+1);
  for(let y=0;y<h;y++){let s=0;const o=y*w;for(let x=-r;x<=r;x++)s+=src[o+Math.min(w-1,Math.max(0,x))];for(let x=0;x<w;x++){tmp[o+x]=s*k;s+=src[o+Math.min(w-1,x+r+1)]-src[o+Math.max(0,x-r)]}}
  for(let x=0;x<w;x++){let s=0;for(let y=-r;y<=r;y++)s+=tmp[Math.min(h-1,Math.max(0,y))*w+x];for(let y=0;y<h;y++){out[y*w+x]=s*k;s+=tmp[Math.min(h-1,y+r+1)*w+x]-tmp[Math.max(0,y-r)*w+x]}}return out}
@@ -9229,11 +9252,20 @@ function visBlds(){return blds.filter(b=>b.hp>0&&b.type!=='wall'&&visTo(0,b)&&BD
 // A = building work in progress (going up or being upgraded): the pad shows industrial safety markings only then
 const busy=b=>!!(b.upg||(b.born!==undefined&&b.born!==null&&typeof G!=='undefined'&&G&&G.time-b.born<1.4));
 function decalBuild(){const VB=visBlds();let sig=(CITY_ON?'doha|':'')+(typeof QB_RSET!=='undefined'&&QB_RSET?QB_RSET.size:0)+'|'+MW+'x'+MH+'|';for(const b of VB)sig+=b.type+b.tx+','+b.ty+(busy(b)?'*':'')+';';
- if(sig===dcSig&&WM_DC)return;dcSig=sig;const w=MW*DR,h=MH*DR,R=new Float32Array(w*h),P=new Float32Array(w*h),Q=new Float32Array(w*h);
+ if(sig===dcSig&&WM_DC)return;dcSig=sig;const w=MW*DR,h=MH*DR;let px;
+ if(CITY_ON){DCS=null;const R=new Float32Array(w*h),P=new Float32Array(w*h),Q=new Float32Array(w*h);
  if(!CITY_ON&&typeof QB_RSET!=='undefined'&&QB_RSET)for(const i of QB_RSET){const x=i%MW,y=(i/MW)|0;for(let j=0;j<DR;j++){const o=(y*DR+j)*w+x*DR;for(let k=0;k<DR;k++)R[o+k]=1}}
  for(const b of VB){const d=BD[b.type],x0=Math.max(0,b.tx*DR-3),y0=Math.max(0,b.ty*DR-3),x1=Math.min(w,(b.tx+d.w)*DR+3),y1=Math.min(h,(b.ty+d.h)*DR+3);const bz=busy(b);for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){P[y*w+x]=1;if(bz)Q[y*w+x]=1}}
- let px;if(CITY_ON)px=dohaDecal(P,w,h,DR,boxBlur);else{const r1=boxBlur(R,w,h,3),r2=boxBlur(R,w,h,8),p1=boxBlur(P,w,h,3),q1=boxBlur(Q,w,h,4);px=new Uint8Array(w*h*4);
- for(let i=0;i<w*h;i++){px[i*4]=r1[i]*255;px[i*4+1]=p1[i]*255;px[i*4+2]=r2[i]*255;px[i*4+3]=WM_BAB_ON?q1[i]*255:255}}
+ if(CITY_ON)px=dohaDecal(P,w,h,DR,boxBlur);else{const r1=boxBlur(R,w,h,3),r2=boxBlur(R,w,h,8),p1=boxBlur(P,w,h,3),q1=boxBlur(Q,w,h,4);px=new Uint8Array(w*h*4);
+ for(let i=0;i<w*h;i++){px[i*4]=r1[i]*255;px[i*4+1]=p1[i]*255;px[i*4+2]=r2[i]*255;px[i*4+3]=WM_BAB_ON?q1[i]*255:255}}}
+ else{const key=w+'x'+h+'|'+(typeof seed!=='undefined'?seed:0)+'|'+(typeof QB_RSET!=='undefined'&&QB_RSET?QB_RSET.size:0),now=new Map(),todo=[];for(const b of VB)now.set(b.type+b.tx+','+b.ty,[b.tx,b.ty,BD[b.type].w,BD[b.type].h,busy(b)?1:0]);
+  if(!DCS||DCS.key!==key||DCS.G!==G||!WM_DC){px=DCS&&DCS.px.length===w*h*4?DCS.px.fill(0):new Uint8Array(w*h*4);
+   if(typeof QB_RSET!=='undefined'&&QB_RSET&&QB_RSET.size){const R=new Float32Array(w*h);for(const i of QB_RSET){const x=i%MW,y=(i/MW)|0;for(let j=0;j<DR;j++){const o=(y*DR+j)*w+x*DR;for(let k=0;k<DR;k++)R[o+k]=1}}const r1=boxBlur(R,w,h,3),r2=boxBlur(R,w,h,8);for(let i=0;i<w*h;i++){px[i*4]=r1[i]*255;px[i*4+2]=r2[i]*255}}
+   if(!WM_BAB_ON)for(let i=3;i<px.length;i+=4)px[i]=255;DCS={key,G,px,old:new Map()}}
+  px=DCS.px;for(const [k,v] of now){const o=DCS.old.get(k);if(!o||o[4]!==v[4])todo.push(v)}for(const [k,o] of DCS.old)if(!now.has(k))todo.push(o);DCS.old=now;
+  for(const [tx,ty,bw,bh] of todo){const X0=Math.max(0,tx*DR-8),Y0=Math.max(0,ty*DR-8),X1=Math.min(w,(tx+bw)*DR+8),Y1=Math.min(h,(ty+bh)*DR+8),x0=Math.max(0,X0-5),y0=Math.max(0,Y0-5),x1=Math.min(w,X1+5),y1=Math.min(h,Y1+5),lw=x1-x0,lh=y1-y0,P=new Float32Array(lw*lh),Q=new Float32Array(lw*lh);
+   for(const [ax,ay,aw,ah,bz] of now.values()){const a0=Math.max(x0,ax*DR-3),b0=Math.max(y0,ay*DR-3),a1=Math.min(x1,(ax+aw)*DR+3),b1=Math.min(y1,(ay+ah)*DR+3);for(let y=b0;y<b1;y++)for(let x=a0;x<a1;x++){const o=(y-y0)*lw+x-x0;P[o]=1;if(bz)Q[o]=1}}
+   const p1=boxBlur(P,lw,lh,3),q1=boxBlur(Q,lw,lh,4);for(let y=Y0;y<Y1;y++)for(let x=X0;x<X1;x++){const o=(y-y0)*lw+x-x0,d=(y*w+x)*4;px[d+1]=p1[o]*255;if(WM_BAB_ON)px[d+3]=q1[o]*255}}}
  if(!WM_DC)WM_DC=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,WM_DC);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,px);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
 WM_DCB=()=>{try{decalBuild()}catch(e){}};
@@ -9266,8 +9298,8 @@ function natGen(){const th=MTH,rnd=rngOf((typeof seed!=='undefined'?seed:1)*977+
  if(typeof QB_RSET!=='undefined'&&QB_RSET){let c=0;for(const i of QB_RSET){const x=i%MW,y=(i/MW)|0;if((x+y)%5)continue;
   for(const [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]]){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=MW||Y>=MH||QB_RSET.has(ti(X,Y))||terr[ti(X,Y)]===2)continue;const s=m.length;pole(m,X+.5-dx*.25,Y+.5-dy*.25);items.push([s,m.length,X,Y,1]);c++;break}}}
  NAT.a=F32(m);NAT.items=items;NAT.sig='';NAT.mapKey=MW+'x'+MH+':'+seed+':'+MTH+':'+(typeof QB_RSET!=='undefined'&&QB_RSET?QB_RSET.size:0)}
-let WM_VK=null;
-function natBuild(){const key=MW+'x'+MH+':'+seed+':'+MTH+':'+(typeof QB_RSET!=='undefined'&&QB_RSET?QB_RSET.size:0);if(NAT.mapKey!==key||!NAT.a)natGen();
+let WM_VK=null;window.WM_NATB=()=>{window.WM_NATFULL=1;NAT.sig='';natBuild()};
+function natBuild(){const key=MW+'x'+MH+':'+seed+':'+MTH+':'+(typeof QB_RSET!=='undefined'&&QB_RSET?QB_RSET.size:0);const lite=!!WM_BAB_ON&&!CITY_ON&&!window.WM_NATFULL&&!(WM_BAB&&WM_BAB.state==='failed');if(NAT.mapKey!==key||!NAT.a||(NAT.lite&&!lite)){if(lite){NAT.a=new Float32Array(10);NAT.items=[];NAT.sig='';NAT.mapKey=key}else natGen();NAT.lite=lite}
  const VB=visBlds();let sig='';for(const b of VB)sig+=b.tx+','+b.ty+b.type+';';const B3=!!window.WM_BAB3D;if(sig===NAT.sig&&(NAT.buf||B3))return;NAT.sig=sig;
  const block=new Uint8Array(MW*MH);for(const b of VB){const d=BD[b.type];for(let y=b.ty-1;y<=b.ty+d.h;y++)for(let x=b.tx-1;x<=b.tx+d.w;x++)if(x>=0&&y>=0&&x<MW&&y<MH)block[y*MW+x]=1}
  if(NAT.dg!==G||!NAT.dead||NAT.dead.length!==MW*MH){NAT.dg=G;NAT.dead=new Uint8Array(MW*MH);if(typeof BASES!=='undefined')for(const [bx,by] of BASES)for(let y=Math.floor(by)-5;y<=by+6;y++)for(let x=Math.floor(bx)-6;x<=bx+7;x++)if(inb(x,y)&&Math.hypot(x-bx-.5,y-by-.5)<6.2)NAT.dead[y*MW+x]=1}
