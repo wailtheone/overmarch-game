@@ -150,7 +150,7 @@ button{font:inherit;color:inherit}
 <div class="card" id="card"></div>
 </div>
 
-<script src="assets/data/glbunits.js"></script><script src="assets/data/glbtex.js"></script><script src="assets/data/hq8.js"></script><script src="assets/data/tanks7.js"></script><script src="assets/data/air8.js"></script>
+<script src="assets/data/base1.js"></script>
 <script>
 {
 'use strict';
@@ -6090,14 +6090,29 @@ function wmWake(im){if(!im)return;for(const k of ['b','mr']){const i=im[k];if(i&
 if(typeof GLB_TEX==='undefined')return;
 let off=false;try{off=localStorage.getItem('wm_glb')==='0'||/[?&]glb=0/.test(location.search)}catch(e){}
 if(off)return;
+// model packs: plain binary, zipped. Each model stays packed until something draws it
+function wmInflate(u){// small reader for browsers without DecompressionStream
+ let p=10;const f=u[3];if(f&4)p+=2+u[p]+(u[p+1]<<8);if(f&8)while(u[p++]);if(f&16)while(u[p++]);if(f&2)p+=2;
+ const n=new DataView(u.buffer,u.byteOffset+u.length-4,4).getUint32(0,true),o=new Uint8Array(n);let q=0,b=0,c=0;
+ const bits=k=>{while(c<k){b|=u[p++]<<c;c+=8}const v=b&((1<<k)-1);b>>>=k;c-=k;return v},tree=L=>{const t=new Uint16Array(16),s=new Uint16Array(L.length),x=new Uint16Array(16);for(const l of L)t[l]++;t[0]=0;for(let i=1;i<16;i++)x[i]=x[i-1]+t[i-1];for(let i=0;i<L.length;i++)if(L[i])s[x[L[i]]++]=i;return{t,s}},
+ sym=h=>{let d=0,r=0,i=0;for(let l=1;l<16;l++){d|=bits(1);const k=h.t[l];if(d-k<r)return h.s[i+d-r];i+=k;r=(r+k)<<1;d<<=1}throw 'bad pack'};
+ const LB=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258],LX=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0],DB=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+ let end=0;while(!end){end=bits(1);const ty=bits(2);if(!ty){b=0;c=0;const l=u[p]|u[p+1]<<8;p+=4;o.set(u.subarray(p,p+l),q);p+=l;q+=l;continue}let A,D;if(ty===1){const L=new Uint8Array(288);L.fill(8,0,144);L.fill(9,144,256);L.fill(7,256,280);L.fill(8,280);A=tree(L);D=tree(new Uint8Array(30).fill(5))}
+  else{const a=bits(5)+257,d=bits(5)+1,k=bits(4)+4,C=new Uint8Array(19);for(let i=0;i<k;i++)C[[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15][i]]=bits(3);const H=tree(C),L=new Uint8Array(a+d);for(let i=0;i<a+d;){const s=sym(H);if(s<16)L[i++]=s;else{const v=s===16?L[i-1]:0;let r=s===16?3+bits(2):s===17?3+bits(3):11+bits(7);while(r--)L[i++]=v}}A=tree(L.subarray(0,a));D=tree(L.subarray(a))}
+  for(;;){const s=sym(A);if(s<256)o[q++]=s;else if(s===256)break;else{const l=LB[s-257]+bits(LX[s-257]),d=sym(D),z=DB[d]+bits(d<4?0:(d>>1)-1);for(let i=0;i<l;i++,q++)o[q]=o[q-z]}}}
+ return o.buffer}
+window.WM_PACK=async f=>{const r=await fetch(f);if(!r.ok)throw new Error(f+' '+r.status);let b=await r.arrayBuffer();const u=new Uint8Array(b);if(u[0]===31&&u[1]===139)b=typeof DecompressionStream!=='undefined'?await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():wmInflate(u);
+ const d=new DataView(b),n=d.getUint32(4,true);if(d.getUint32(0,true)!==0x31504d4f)throw new Error('not a model pack');const H=JSON.parse(new TextDecoder().decode(new Uint8Array(b,8,n))),o=8+n;const w=x=>{if(x&&typeof x==='object'&&!Array.isArray(x)){if(Array.isArray(x.b))x.b=new Uint8Array(b,o+x.b[0],x.b[1]);else for(const k in x)w(x[k])}};w(H);return H};
+const mBin=m=>typeof m.b==='string'?Uint8Array.from(atob(m.b),c=>c.charCodeAt(0)):m.b.slice();
+window.HQF5=window.BLD5=1;// (their pictures are the only ones left)
 const EMPTY=new Float32Array(0);
-function decUV(m){const bin=Uint8Array.from(atob(m.b),c=>c.charCodeAt(0));const n=m.n;
+function decUV(m){const bin=mBin(m);const n=m.n;
  const qp=new Int16Array(bin.buffer,0,n*3);let o=n*6;const qu=new Uint16Array(bin.buffer,o,n*2);o+=n*4;const qn=new Int8Array(bin.buffer,o,n*3);o+=n*3+(m.pad||0);
  const ib=bin.slice(o);const ind=m.i32?new Uint32Array(ib.buffer,0,m.i):new Uint16Array(ib.buffer,0,m.i);const out=new Float32Array(m.i*10);
  for(let k=0;k<m.i;k++){const v=ind[k],d=k*10;for(let c=0;c<3;c++){out[d+c]=m.lo[c]+(qp[v*3+c]+32768)/65535*m.sc[c];out[d+3+c]=qn[v*3+c]/127}
   out[d+6]=m.ulo[0]+qu[v*2]/65535*m.usc[0];out[d+7]=m.ulo[1]+qu[v*2+1]/65535*m.usc[1]}
  return out}
-function decCol(m){const bin=Uint8Array.from(atob(m.b),c=>c.charCodeAt(0));const n=m.n;const qp=new Int16Array(bin.buffer,0,n*3);let o=n*6;
+function decCol(m){const bin=mBin(m);const n=m.n;const qp=new Int16Array(bin.buffer,0,n*3);let o=n*6;
  const qn=new Int8Array(bin.buffer,o,n*3);o+=n*3;const qc=new Uint8Array(bin.buffer,o,n*3);o+=n*3;const ib=bin.slice(o);const ind=m.i32?new Uint32Array(ib.buffer):new Uint16Array(ib.buffer,0,m.i);
  const out=new Float32Array(m.i*10);for(let k=0;k<m.i;k++){const v=ind[k],d=k*10;for(let c=0;c<3;c++){out[d+c]=m.lo[c]+(qp[v*3+c]+32768)/65535*m.sc[c];out[d+3+c]=qn[v*3+c]/127;out[d+6+c]=qc[v*3+c]/255}}return out}
 // A model stays packed until something really asks for it (a battle uses a small part of all nations' models). Unpacking every
@@ -7010,7 +7025,7 @@ function script(src){return new Promise((ok,no)=>{const s=document.createElement
 function packed(key,raw){const A=window.__AS;if(!A||!A[key])return null;const b=atob(A[key]);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);delete A[key];return raw?u:URL.createObjectURL(new Blob([u]))}
 function dataURLBlob(d){const i=d.indexOf(',');const mime=d.slice(5,d.indexOf(';'));const b=atob(d.slice(i+1));const u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);return URL.createObjectURL(new Blob([u],{type:mime}))}
 const LIBS=script(AS('babylon.js')).then(()=>script(AS('babylon.loaders.js')));
-const EXTRA=Promise.allSettled([script(AS('goegap_1k.js')),script(AS('wpn.js')),script(AS('mod.js')),script(AS('props.js')),script(AS('trees.js')),script(AS('scn2.js')),script(AS('trees2.js'))]);
+const EXTRA=Promise.allSettled([script(AS('goegap_1k.js')),script(AS('wpn.js')),script(AS('mod2.js')),script(AS('props.js')),script(AS('scn3.js')),script(AS('trees2.js'))]);
 
 // ---------- 2b. phone-native compressed textures (ASTC) ----------
 // The phone's GPU reads these directly, so a picture takes 4 to 9 times less memory than an unpacked JPG, and nothing has to be decoded.
@@ -9336,13 +9351,14 @@ function natApply(){const P=window.GLB_NAT;if(!P||typeof TEXR_SH==='undefined'||
  try{if(Object.keys(tx).length||Object.keys(ux).length)TEXR_SH.addPack(tx,ux)}catch(e){console.error('[nation] models',e)}
  // decoded now: let the browser free their packed text (the landing craft's stays, the films read its hinge from it)
  for(const k in tx)delete P.tex[k];for(const k in ux)if(k!=='lcraft')delete P.units[k]}
-function natLoad(){if(NL===2)return natApply();if(NL||typeof TEXR_SH==='undefined'||!TEXR_SH.addPack)return;NL=1;const v='?v='+'WM-2026.12.25-M7a';
- // two files (each under the host's size limit): the main pack, then the newer models, merged into one
- const add=(src,ok,no)=>{const s=document.createElement('script');s.src=src+v;s.onload=ok;s.onerror=no;document.head.appendChild(s)};
- const done=()=>{try{const B=window.GLB_NAT2;if(B&&window.GLB_NAT){Object.assign(GLB_NAT.tex,B.tex||{});Object.assign(GLB_NAT.units,B.units||{});window.GLB_NAT2=undefined}}catch(e){}try{const B=window.GLB_NAT4;if(B&&window.GLB_NAT){Object.assign(GLB_NAT.units,B.units);window.GLB_NAT4=undefined}}catch(e){console.warn('[nation] trucks',e)}try{const q=GLB_NAT.units.light_con;if(q&&!q.fit){q.fit=1;for(const l of ['hi','lo','icon'])for(const p in q[l]||{}){const h=q[l][p];if(h&&h.lo){h.lo[0]*=.86;h.sc[0]*=.86;h.lo[2]*=.76;h.sc[2]*=.76}}}}catch(e){}NL=2;natApply();try{WM_AIRNAT()}catch(e){}};
- const add3=()=>{add('assets/data/glbnat4.js',add3b,add3b)};
- const add3b=()=>{const f=()=>{try{const B=window.GLB_NAT3;if(B&&window.GLB_NAT){for(const k in B.tex)(window.GLB_NAT2||GLB_NAT).tex[k]=B.tex[k];window.GLB_NAT3=undefined}}catch(e){console.warn('[nation] new models',e)}add('assets/data/hqfed5.js',()=>{try{if(window.HQF5&&window.GLB_NAT)(window.GLB_NAT2||GLB_NAT).tex.cy_fed=HQF5.cy_fed}catch(e){}add('assets/data/bld5.js',()=>{try{if(window.BLD5&&window.GLB_NAT)for(const k in BLD5)(window.GLB_NAT2||GLB_NAT).tex[k]=BLD5[k]}catch(e){}done()},done)},done)};const s=document.createElement('script');s.src='assets/data/glbnat3.js?v='+encodeURIComponent(WM_BUILD);s.onload=f;s.onerror=done;document.head.appendChild(s)};
- add('assets/data/glbnat.js',()=>add('assets/data/glbnat2.js',add3,done),()=>{NL=0})}
+function natNeed(){const s=new Set(NAT.map(n=>NATS[n]?NATS[n].suf.slice(1):'').filter(Boolean));if(typeof CAMP!=='undefined'&&CAMP)s.add('mis');;return [...s]}
+// each nation's models are one file, read only when that nation plays
+const NPK={};
+async function natPack(n){let e0=null;for(let i=0;i<3;i++){try{const P=await WM_PACK('assets/data/m1_'+n+'.bin?v=1');const q=P.units&&P.units.light_con;
+   if(q)for(const l of ['hi','lo','icon'])for(const p in q[l]||{}){const h=q[l][p];if(h&&h.lo){h.lo[0]*=.86;h.sc[0]*=.86;h.lo[2]*=.76;h.sc[2]*=.76}}
+   if(P.tex.tec)P.tex.tec_fed=P.tex.tec_con=P.tex.tec;const G=window.GLB_NAT=window.GLB_NAT||{tex:{},units:{}};Object.assign(G.tex,P.tex);Object.assign(G.units,P.units||{});NPK[n]=2;return}catch(e){e0=e;await new Promise(z=>setTimeout(z,1500*(i+1)))}}NPK[n]=0;throw e0}
+function natLoad(){if(typeof TEXR_SH==='undefined'||!TEXR_SH.addPack)return;const miss=natNeed().filter(k=>NPK[k]!==2);if(!miss.length){NL=2;natApply();try{WM_AIRNAT()}catch(e){}return}
+ NL=1;Promise.all(miss.map(k=>NPK[k]||(NPK[k]=natPack(k)))).then(()=>{if(NL!==2)natLoad()}).catch(e=>{console.warn('[nation] models',e);NL=0})}
 window.WM_NATLOAD=natLoad;
 // drones and jets: every nation flies the same shapes for now, painted in its own colours
 window.WM_AIRNAT=function(){const U=TEXR_SH.data.UM;for(const k of ['drone','jet','ftr'])for(const s of ['_con','_fed'])if(U[k]&&!U[k+s])U[k+s]=U[k]};
