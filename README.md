@@ -16,7 +16,7 @@ This is a test build for a few friends. Please don't share the link publicly.
 2. Tap the ⋮ menu, then **Add to Home screen** (or **Install app**).
 3. Open Overmarch from its icon.
 
-The first start downloads about 100 to 150 MB, so use Wi-Fi.
+The first start and first battle download about 95 MB on a computer and 120 MB on an iPhone or iPad, so use Wi-Fi.
 Turn off silent mode to hear the generals' voices.
 
 ## Feedback
