@@ -1213,8 +1213,8 @@ function prog(vs,fs,attrs){const mk=(t,s)=>{const o=gl.createShader(t);gl.shader
  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const nm=gl.getActiveUniform(p,i).name;u[nm]=gl.getUniformLocation(p,nm)}return{p,u,n:attrs.length}}
 function initGL(){
  const o={antialias:true,stencil:true,alpha:false,powerPreference:'high-performance'};
- gl=cv.getContext('webgl2',o)||cv.getContext('webgl',o)||cv.getContext('experimental-webgl',o);if(!gl)return false;
- GL2=typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext;
+ const ONE=typeof WM_WANT_BAB!=='undefined'&&WM_WANT_BAB&&window.WM_ONEGL;gl=ONE?WM_ONEGL():cv.getContext('webgl2',o)||cv.getContext('webgl',o)||cv.getContext('experimental-webgl',o);if(!gl)return false;
+ GL2=ONE?true:typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext;
  PR.lit=prog(VS_LIT,FS_LIT,['aP','aN','aC']);PR.gnd=prog(VS_GND,FS_GND,['aP','aN','aU']);PR.wat=prog(VS_WAT,FS_WAT,['aP','aS']);PR.sh=prog(VS_SH,FS_SH,['aP']);PR.pt=prog(VS_PT,FS_PT,['aP','aU','aC','aK']);
  for(const k of ['gnd','wat','stat','ore','dyn','ghost','pt','ptA'])BUF[k]={b:gl.createBuffer(),n:0};
  BUF.idx=gl.createBuffer();const ix=new Uint16Array(6*16000);for(let i=0;i<16000;i++){ix.set([i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3],i*6)}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,BUF.idx);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ix,gl.STATIC_DRAW);
@@ -2983,7 +2983,7 @@ function iconParts(k){const isB=k.startsWith('B:');if(isB)k=k.slice(2);if(BD[k]&
  if(ty==='adrone'||ty==='rdrone')return[{m:MOD[ty+'0'],M:rotM(-.5,0,0)}];
  p.push({m:MOD[ty+'0'],r:-.5});if(ty==='light')p.push({m:MOD.lightT0,y:.2,r:-.5});if(ty==='mbt')p.push({m:MOD.mbtT0,y:.25,r:-.5});if(ty==='aav')p.push({m:MOD.aavT0,y:.22,r:-.5},{m:MOD.aavB0,y:.34,M:rotM(-.5,.65,0),lx:.05});if(ty==='art')p.push({m:MOD.artL0,y:.26,M:rotM(-.5,.38,0),lx:-.12});
  return p}
-function getIcon(k){const wi=typeof WM_UICON==='function'?WM_UICON(k):null;if(wi)return wi;if(!ICON3[k])ICON3[k]=renderIconParts(iconParts(k),116,88);return ICON3[k]}
+function getIcon(k){const wi=typeof WM_UICON==='function'?WM_UICON(k):null;if(wi)return wi;if(window.WM_ONE){const c=document.createElement('canvas');c.width=232;c.height=176;return c}if(!ICON3[k])ICON3[k]=renderIconParts(iconParts(k),116,88);return ICON3[k]}
 
 // finished, visible buildings live in a static GPU buffer that is rebuilt only when the set changes
 let SBsig='';const SB={f:new Float32Array(1<<16),n:0};
@@ -5639,7 +5639,7 @@ window.__WM&&(window.__WM.is2D=()=>IS2D);
 
 // ===== Milestone 1: Quick Battle (Desert Frontier), HQ radar, base roads, track animation,
 //       camera reset, Settings & diagnostics, fallback reason/retry, WebGL context-loss recovery =====
-var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2027.01.02-M36T',QB_ON=false,WM_2D_REASON='';
+var WM_SETX=[],QB_RSET=null,WM_BUILD='WM-2027.01.02-M37T',QB_ON=false,WM_2D_REASON='';
 const QB_SEED=40812;   // fixed map seed: every Quick Battle uses the same Desert Frontier map
 (function(){
 // ---------- deterministic map for Quick Battle ----------
@@ -7071,6 +7071,36 @@ window.__WM&&(window.__WM.wgpu=()=>({mode:MODE,gpu:WM_GPU,ok:!!(WG&&WG.ok),frame
 //  - soldiers: the Meshy rigged soldiers with the game's animation states, holding the Meshy weapons
 //  - scenery: photo-scanned shrubs and rocks (Poly Haven, CC0) placed where the game puts its bushes and boulders
 //  - everything else the game builds in code (walls, trees, ore, effects meshes) and all particles, unchanged
+// ===== One 3D view (view.js). The phone gives each page only a few 3D views and sometimes refuses one for a moment, for example right after another game was closed.
+// The old engine no longer asks for its own: it works on paper (no-op stand-in) and only Babylon.js draws. If the phone says no, the game keeps asking quietly while the menu stays usable.
+window.WM_ONEGL=function(){const C=WebGL2RenderingContext,s0=stubGL(),num={[C.MAX_TEXTURE_SIZE]:4096,[C.MAX_SAMPLES]:4,[C.MAX_COMBINED_TEXTURE_IMAGE_UNITS]:32,[C.MAX_TEXTURE_IMAGE_UNITS]:16,[C.MAX_VERTEX_UNIFORM_VECTORS]:512};
+ const own={getExtension:k=>/lose_context|debug_renderer/.test(k)?null:{TEXTURE_MAX_ANISOTROPY_EXT:0x84FE,MAX_TEXTURE_MAX_ANISOTROPY_EXT:0x84FF},getParameter:k=>num[k]||0,getProgramParameter:(p,k)=>k===C.ACTIVE_UNIFORMS||k===C.ACTIVE_ATTRIBUTES?0:true,getShaderParameter:()=>true,checkFramebufferStatus:()=>C.FRAMEBUFFER_COMPLETE,getSupportedExtensions:()=>[],getError:()=>0,getContextAttributes:()=>({antialias:false,stencil:true,alpha:false})};
+ window.WM_ONE=1;const g=new Proxy({},{get(t,k){if(typeof k!=='string')return undefined;if(k in t)return t[k];if(k[0]==='_')return undefined;if(own[k])return own[k];if(k in C&&typeof C[k]==='number')return C[k];return s0[k]}});
+ try{if(window.WM_HOOKGL)WM_HOOKGL(g)}catch(e){console.warn('[view]',e)}return g};
+window.WM_VIEW=(function(){const S={got:false,wait:false,n:0,why:'',dead:false},WAIT=[250,500,900,1500,2200,3000,4000,5000,6000,7000],K='wm_v3d';
+ const sleep=t=>new Promise(r=>setTimeout(r,t)),vis=()=>document.hidden?new Promise(r=>{const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);r()}};document.addEventListener('visibilitychange',f)}):Promise.resolve();
+ // a line at the foot of the menu, or the whole screen when a battle already waits
+ let el=null,mine=false;
+ const say=(t,btn)=>{if(!t){if(el){el.remove();el=null}return}const full=typeof running!=='undefined'&&running;if(!el){el=document.createElement('div');el.id='wmview';el.setAttribute('role','status');document.body.appendChild(el)}
+  el.style.cssText=full?'position:fixed;inset:0;z-index:2147483200;background:#0b0d10;color:#e9e4d8;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:24px;font:600 17px/1.5 Inter,system-ui,sans-serif':'position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;max-width:min(560px,86vw);background:rgba(12,14,18,.9);border:1px solid rgba(240,180,60,.45);border-radius:12px;color:#e9e4d8;display:flex;align-items:center;gap:14px;padding:11px 16px;font:500 14px/1.4 Inter,system-ui,sans-serif';
+  el.textContent='';const s=document.createElement('span');s.textContent=t;el.appendChild(s);if(btn){const b=document.createElement('button');b.type='button';b.textContent='Try again';b.style.cssText='min-height:44px;padding:0 18px;border:1px solid #f0b43c;border-radius:10px;background:#1a1e24;color:#f0b43c;font:600 15px Inter,system-ui,sans-serif;white-space:nowrap';b.onclick=()=>{try{sessionStorage.removeItem(K)}catch(e){}location.reload()};el.appendChild(b)}};
+ const drawn=()=>{const b=document.getElementById('bcv');return !!(b&&b.style.display==='block')};
+ setInterval(()=>{try{if(IS2D||!WM_WANT_BAB){return}const r=typeof running!=='undefined'&&running&&G;
+  if(!S.got&&(S.n>2||r&&S.n>0)&&!S.dead){if(r&&!G.tpause){G.tpause=true;mine=true}say('Waiting for the phone to open the 3D view\u2026')}
+  else if(S.got&&el&&!S.dead){if(r&&!drawn())return;say('');if(mine){mine=false;if(r)G.tpause=false}}
+ }catch(e){}},300);
+ // ask again and again; each time on a fresh canvas, because a refused one stays refused
+ async function get(mk,eng){for(;;){await vis();S.wait=true;let cause='';const c=mk();c.addEventListener('webglcontextcreationerror',e=>{cause=e.statusMessage||''});
+   try{if(/[?&]no3d=(\d+)/.test(location.search)&&S.n<+RegExp.$1)throw new Error('test refusal');const e=eng(c);if(!e||!e._gl||e._gl.isContextLost&&e._gl.isContextLost())throw new Error('view lost at once');S.got=true;S.wait=false;try{sessionStorage.removeItem(K)}catch(x){}if(S.n)WM_DIA.note('3D view given after '+S.n+' refusals');return e}
+   catch(x){S.why=cause||x&&x.message||String(x);c.remove();if(S.n===0||S.n===5)WM_DIA.note('3D view refused: '+S.why)}
+   const w=WAIT[S.n++];if(w===undefined){let k=0;try{k=+(sessionStorage.getItem(K)||0);sessionStorage.setItem(K,String(k+1))}catch(x){}
+    if(k<2&&!(typeof running!=='undefined'&&running)){location.reload();await sleep(6e4)}
+    S.dead=true;S.wait=false;WM_DIA.note('3D view: gave up, '+S.why);say('The phone is not giving the game its 3D view right now. Close the other Safari tabs, wait a few seconds and try again.',1);throw new Error('no 3D view: '+S.why)}
+   await sleep(w)}}
+ // the view goes back to the phone the moment the page closes: otherwise the next page can be refused
+ addEventListener('pagehide',()=>{S.closing=true},true);addEventListener('pageshow',()=>{S.closing=false});
+ const back=()=>{try{const E=window.WM_ENGINE&&WM_ENGINE(),g=E&&E._gl,x=g&&g.getExtension('WEBGL_lose_context');try{E&&E.stopRenderLoop()}catch(e){}if(x)x.loseContext();const b=window.WM_BCV;if(b){b.width=b.height=1}}catch(e){}};
+ S.get=get;S.back=back;S.say=say;return S})();
 // If Babylon.js cannot start or fails while drawing, the game falls back to its own WebGL renderer.
 var WM_BAB=null,WM_BAB_ON=false,WM_BABW=null;
 (function(){
@@ -7107,13 +7137,14 @@ function hook(g){if(g.__bab)return;g.__bab=1;let unit=0;const bound=new Map(),bb
  g.deleteBuffer=b=>{LZB.delete(b);db(b)};g.deleteTexture=t=>{LZT.delete(t);dt(t)};
  for(const f of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced'])if(g[f]){const o=g[f].bind(g);g[f]=function(){lzT();o(...arguments)}}
  g.texImage2D=function(...a){const tb=a[0]===g.TEXTURE_2D&&a[1]===0?bound.get(unit):null;
-  if(DIET&&tb&&a.length===6&&a[5]&&(a[5].naturalWidth||a[5].width)*(a[5].naturalHeight||a[5].height)>=65536)LZT.set(tb,{a,f:g.getParameter(g.UNPACK_FLIP_Y_WEBGL)});else{if(tb)LZT.delete(tb);ti(...a)}try{if(a[0]!==g.TEXTURE_2D||a[1]!==0)return;const tx=bound.get(unit);if(!tx)return;let m=TXM.get(tx);if(!m){m={ver:0};TXM.set(tx,m)}
+  if(DIET&&tb&&a.length===6&&a[5]&&(a[5].naturalWidth||a[5].width)*(a[5].naturalHeight||a[5].height)>=65536){if(!window.WM_ONE)LZT.set(tb,{a,f:g.getParameter(g.UNPACK_FLIP_Y_WEBGL)})}else{if(tb)LZT.delete(tb);ti(...a)}try{if(a[0]!==g.TEXTURE_2D||a[1]!==0)return;const tx=bound.get(unit);if(!tx)return;let m=TXM.get(tx);if(!m){m={ver:0};TXM.set(tx,m)}
   if(a.length>=9){m.w=a[3];m.h=a[4];m.fmt=a[6];m.data=a[8]?(a[8].slice?a[8].slice():a[8]):null;m.src=null}else{m.src=a[5];m.data=null;m.w=a[5].width;m.h=a[5].height}m.ver++}catch(e){}};
  g.bindBuffer=(t,b)=>{bb[t]=b;bnd(t,b)};
- g.bufferData=function(t,d,u){if(t===g.ARRAY_BUFFER&&bb[t]){if(DIET&&u===g.STATIC_DRAW&&d instanceof Float32Array&&d.length>1024)LZB.set(bb[t],d);else{LZB.delete(bb[t]);bd(...arguments)}}else bd(...arguments);try{const b=bb[t];if(!b||t!==g.ARRAY_BUFFER)return;let m=BFM.get(b);if(!m){m={ver:0};BFM.set(b,m)}
+ g.bufferData=function(t,d,u){if(t===g.ARRAY_BUFFER&&bb[t]){if(DIET&&u===g.STATIC_DRAW&&d instanceof Float32Array&&d.length>1024){if(!window.WM_ONE)LZB.set(bb[t],d)}else{LZB.delete(bb[t]);bd(...arguments)}}else bd(...arguments);try{const b=bb[t];if(!b||t!==g.ARRAY_BUFFER)return;let m=BFM.get(b);if(!m){m={ver:0};BFM.set(b,m)}
   if(u===g.STATIC_DRAW&&d instanceof Float32Array){m.data=d.length*4===d.buffer.byteLength?d:d.slice();m.ver++}else if(m.data){m.data=null;m.ver++}}catch(e){}}}
 const _gc=HTMLCanvasElement.prototype.getContext;
 HTMLCanvasElement.prototype.getContext=function(t,o){const c=_gc.call(this,t,o);if(c&&(t==='webgl2'||t==='webgl'||t==='experimental-webgl')&&this===cv)try{hook(c)}catch(e){}return c};
+window.WM_HOOKGL=hook;
 
 // ---------- 2. load Babylon.js and the packed assets ----------
 const AS=f=>'assets/bab/'+f;
@@ -7168,14 +7199,15 @@ let ACTIVE=false,engine=null,scene=null,camB=null,sun=null,csm=null,bcv=null,REA
 const V3=(x,y,z)=>new BABYLON.Vector3(x,y,z);
 const lin=c=>[Math.pow(c[0],2.2),Math.pow(c[1],2.2),Math.pow(c[2],2.2)];
 Object.defineProperty(window,'WM_BAB3D',{get:()=>!FAILED&&(ACTIVE||READY)});
-function fail(e){FAILED=true;DIET=false;try{for(const f of window.WM_CLASSICON||[])f();SBsig='';BUF.bst=null}catch(err){}READY=false;ACTIVE=false;try{if(typeof DRS!=='undefined')DRS=null}catch(err){}ST.state='failed';ST.err=(e&&e.message)||String(e);console.error('[bab] falling back to the classic renderer:',e);
+function fail(e){if(window.WM_VIEW&&!WM_VIEW.got&&!WM_VIEW.dead){WM_DIA.note('engine: '+((e&&e.message)||e));let k=0;try{k=+(sessionStorage.getItem('wm_v3d')||0);sessionStorage.setItem('wm_v3d',String(k+1))}catch(x){}if(k<2){setTimeout(()=>location.reload(),1500);return}WM_VIEW.dead=true;WM_VIEW.say('The game files did not load completely. Check the connection and try again.',1)}FAILED=true;DIET=false;try{for(const f of window.WM_CLASSICON||[])f();SBsig='';BUF.bst=null}catch(err){}READY=false;ACTIVE=false;try{if(typeof DRS!=='undefined')DRS=null}catch(err){}ST.state='failed';ST.err=(e&&e.message)||String(e);console.error('[bab] falling back to the classic renderer:',e);
  try{cv.style.opacity='';if(bcv)bcv.style.display='none';resize()}catch(err){}}
 async function boot(){
  await LIBS;if(FAILED)return;
- bcv=document.createElement('canvas');bcv.id='bcv';bcv.setAttribute('aria-hidden','true');bcv.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none;touch-action:none';
+ const mkView=()=>{bcv=document.createElement('canvas');bcv.id='bcv';bcv.setAttribute('aria-hidden','true');bcv.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none;touch-action:none';
  cv.parentNode.insertBefore(bcv,cv);bcv.width=2;bcv.height=2; // sized on the first battle frame (the menu shows still art)
- bcv.addEventListener('webglcontextlost',e=>{e.preventDefault();try{WM_DIA.stop('the phone took the 3D view away')}catch(err){}fail(new Error('the phone released the 3D view (memory)'));try{WM_RECOVER()}catch(err){}},false);
- window.WM_BCV=bcv;engine=new BABYLON.Engine(bcv,false,{preserveDrawingBuffer:false,stencil:true,antialias:false,alpha:false,powerPreference:'high-performance',doNotHandleContextLost:true},false);addEventListener('pagehide',()=>{try{engine&&engine.dispose()}catch(e){}});
+ bcv.addEventListener('webglcontextlost',e=>{e.preventDefault();if(WM_VIEW.closing||!engine)return;try{WM_DIA.stop('the phone took the 3D view away')}catch(err){}fail(new Error('the phone released the 3D view (memory)'));try{WM_RECOVER()}catch(err){}},false);
+ window.WM_BCV=bcv;return bcv};
+ window.WM_ENGINE=()=>engine;engine=await WM_VIEW.get(mkView,c=>new BABYLON.Engine(c,false,{preserveDrawingBuffer:false,stencil:true,antialias:false,alpha:false,powerPreference:'high-performance',doNotHandleContextLost:true},false));addEventListener('pagehide',()=>{WM_VIEW.back()});
  // lighter graphics (p_safe.js): every picture texture is drawn at most 512 pixels wide (render targets and shadows have their own limit)
  if(window.WM_SAFE)try{const c=engine.getCaps();c.maxTextureSize=Math.min(c.maxTextureSize,512)}catch(e){}
  // iPhone guard: the bloom blur reads the GPU's varying limit; some browsers report 0, which breaks the blur shader
@@ -7498,7 +7530,7 @@ if(wmPnt.y>.5){vec3 A=surfaceAlbedo;float v=dot(A,vec3(.3,.59,.11)),de=wmT.z,sn=
 #endif
  if(wmPnt.y<4.5){float nt=wmPnt.y-2.;vec3 c=nt<.5?mix(mix(vec3(.55,.56,.44),vec3(1.02,.86,.64),de),vec3(1.0,1.03,1.08),sn):nt<1.5?mix(mix(vec3(.40,.46,.35),vec3(.66,.50,.345),de),vec3(.92,.95,1.0),sn):mix(mix(vec3(.40,.52,.40),vec3(.64,.68,.49),de),vec3(.90,.98,.97),sn);
   surfaceAlbedo=mix(vec3(v),A,.45)*c*1.9;}
- if(wmPnt.y>7.5){float q=wmPnt.y-8.;vec3 c=q>2.5?vec3(.92):q<.5?mix(vec3(.56,.67,.44),vec3(1.10,1.0,.86),de):q<1.5?mix(vec3(.80,.88,.72),vec3(1.16,1.05,.86),de):mix(vec3(.84,.96,.80),vec3(1.36,1.12,.86),de);vec3 B=mix(vec3(v),A,q>.5&&q<2.5?mix(.9,.62,de):1.)*c;
+ if(wmPnt.y>7.5){float q=wmPnt.y-8.;vec3 c=q>2.5?vec3(.92):q<.5?mix(vec3(.70,.72,.56),vec3(1.10,1.0,.86),de):q<1.5?mix(vec3(.80,.83,.70),vec3(1.16,1.05,.86),de):mix(vec3(.84,.96,.80),vec3(1.36,1.12,.86),de);vec3 B=mix(vec3(v),A,q>.5&&q<2.5?mix(.9,.62,de):1.)*c;
   B=mix(B,vec3(.50,.53,.57)*(.30+.85*pow(max(v,.0005)/.16,.45)),(q>2.5?.0:.72)*sn*smoothstep(.018,.055,v));surfaceAlbedo=B;}}
 {float l0=dot(surfaceAlbedo,vec3(.3,.59,.11));surfaceAlbedo=max(mix(vec3(l0),surfaceAlbedo,1.12),0.);surfaceAlbedo=pow(surfaceAlbedo,vec3(1.12))*1.18;}
 {float lum=dot(surfaceAlbedo,vec3(.3,.59,.11));surfaceAlbedo*=wmCamo;surfaceAlbedo=mix(surfaceAlbedo,wmTeam.rgb*(lum*1.6+.02),wmTeam.a*smoothstep(.55,.85,normalW.y));}
@@ -10011,6 +10043,9 @@ window.WM_UICON=(function(){const K='harv light aav mbt art mcv heli rdrone adro
 {const _w=window.WM_UICON,K2='rifle rocket aa snp gren sp med eng'.split(' '),S={};window.WM_UICON=function(k){const i=K2.indexOf(k==='bop'||k==='sto'||k==='dtm'?'sp':k);if(i<0)return _w(k);let n='van';try{n=natOf(0)}catch(e){}if(n==='mer')n='fed';if(!/^(van|fed|con)$/.test(n))n='van';let s=S[n];
   if(!s){s=S[n]={im:new Image(),ok:false,c:{}};s.im.onload=()=>{s.ok=true;try{if(running)buildPanel()}catch(e){}};s.im.src='assets/men/icons_'+n+'1.webp'}
   if(!s.ok)return null;let c=s.c[i];if(!c){c=s.c[i]=document.createElement('canvas');c.width=232;c.height=176;c.getContext('2d').drawImage(s.im,(i%4)*232,(i>>2)*176,232,176,0,0,232,176)}return c}}
+{const _w=window.WM_UICON,K3='B:cy B:pow B:ref B:bar B:fac B:tur B:wall B:sam B:heli B:cannon B:drone B:air B:navy B:dep B:flak B:rad B:pat B:tec B:sw jet ftr'.split(' '),S={};window.WM_UICON=function(k){const i=K3.indexOf(k==='ftr'?'jet':k);if(i<0)return _w(k);let n='van';try{n=natOf(0)}catch(e){}if(n==='mer')n='fed';if(!/^(van|fed|con)$/.test(n))n='van';let s=S[n];
+  if(!s){s=S[n]={im:new Image(),ok:false,c:{}};s.im.onload=()=>{s.ok=true;try{ubSig='';if(running)buildPanel()}catch(e){}};s.im.src='assets/men/blds_'+n+'1.webp'}
+  if(!s.ok)return null;let c=s.c[i];if(!c){c=s.c[i]=document.createElement('canvas');c.width=232;c.height=176;c.getContext('2d').drawImage(s.im,(i%4)*232,(i>>2)*176,232,176,0,0,232,176)}return c}}
 window.WM_NATREADY=()=>NL===2;
 {const _s=start;start=function(){assign();natLoad();return _s.apply(this,arguments)}}
 // ---- how each nation fights ----
@@ -10960,7 +10995,7 @@ window.WM_LOADSCR={show:loadShow,prog:loadProg,hide:loadHide,on:()=>!!LD};
  if(m&&m.id!==1){G.tpause=true;loadShow(m);const T0=performance.now();
   const step=()=>{if(!LD)return;if(!running||CAMP!==m){loadHide();G.tpause=false;return}const el=performance.now()-T0,nat=!!(window.WM_NATREADY&&WM_NATREADY()),bab=(()=>{const b=document.getElementById('bcv');return !!(b&&b.style.display==='block')})();
    loadProg(.1+(nat?.45:Math.min(.4,el/9000))+(bab?.3:0)+Math.min(.15,el/12000));
-   if((nat&&bab&&el>1800)||el>9000){G.tpause=false;loadHide();return}setTimeout(step,150)};setTimeout(step,150)}}catch(e){console.error('[brand] load',e);G.tpause=false;loadHide()}return r}}
+   if((nat&&bab&&el>1800)||el>9000&&!(window.WM_VIEW&&WM_VIEW.wait)){G.tpause=false;loadHide();return}setTimeout(step,150)};setTimeout(step,150)}}catch(e){console.error('[brand] load',e);G.tpause=false;loadHide()}return r}}
 {const _ss=showStart;showStart=function(){if(LD){LD.el.hidden=true;LD=null}return _ss.apply(this,arguments)}}
 })();
 
@@ -12098,10 +12133,10 @@ let toastQ='';const fmtS=s=>{s=Math.floor(s);return (s/60|0)+':'+String(s%60).pa
 let PASS=0;function say1(){const t=toastQ;toastQ='';if(t){PASS=1;try{toast(t)}finally{PASS=0}}}
 function waitView(){const L=window.WM_LOADSCR,g=G,T0=performance.now();const bab=()=>{const b=document.getElementById('bcv');return !!(b&&b.style.display==='block')},nat=()=>!!(window.WM_NATREADY&&WM_NATREADY())||!NAT.some(n=>n!=='van');
  const ready=()=>IS2D||(nat()&&(bab()||!WM_WANT_BAB));
- if(L&&L.on()){const w=()=>{if(L.on()&&performance.now()-T0<15000)setTimeout(w,200);else say1()};w();return}
+ if(L&&L.on()){const w=()=>{if(L.on()&&(performance.now()-T0<15000||window.WM_VIEW&&WM_VIEW.wait))setTimeout(w,200);else say1()};w();return}
  if(!L||ready()){say1();return}
  g.tpause=true;const el=L.show({id:0,name:name(),brief:['','']});const h=el&&el.querySelector('.omch');if(h)h.textContent=name().toUpperCase();
- const w=()=>{const el2=performance.now()-T0;if(G!==g||!running){L.hide();return}L.prog(.1+(nat()?.45:Math.min(.4,el2/9000))+(bab()?.35:0));if(ready()&&el2>900||el2>12000){g.tpause=false;L.hide();say1();return}setTimeout(w,150)};w()}
+ const w=()=>{const el2=performance.now()-T0;if(G!==g||!running){L.hide();return}L.prog(.1+(nat()?.45:Math.min(.4,el2/9000))+(bab()?.35:0));if(ready()&&el2>900||el2>12000&&!(window.WM_VIEW&&WM_VIEW.wait)){g.tpause=false;L.hide();say1();return}setTimeout(w,150)};w()}
 
 // ---------- hooks into the game ----------
 function seeded(sd,fn){const dn=Date.now,mr=Math.random;let s=Math.imul(sd,2654435761)>>>0;Date.now=()=>sd;Math.random=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};try{return fn()}finally{Date.now=dn;Math.random=mr}}
@@ -13137,7 +13172,7 @@ function tick(dt){for(let i=CH.length-1;i>=0;i--){const c=CH[i];if(c.t-G.time>6)
 const txt=L=>{const u=L.find(u=>u.type==='bop'||u.type==='sto'||u.type==='dtm');if(!u)return'';if(u.type==='bop')return' · '+(hid(u,1)?'Hidden':'Seen by the enemy')+' · '+(ready(u)?'Charge ready: attack a building':'New charge in '+Math.ceil(u.cgT-G.time)+' s');if(u.type==='sto')return' · Heavy rocket '+(u.hvT===undefined||G.time>=u.hvT?'ready':'in '+Math.ceil(u.hvT-G.time)+' s');return' · Attack drones, range 11'};
 return{is,of,ofNat,busy,hid,txt,ready,ch:CH}})();
 window.WM_SPEC=WM_SPEC;
-{const _s=start;start=function(){const x=_s.apply(this,arguments);try{if(window.WM_MEN)WM_MEN.pre([...new Set([natOf(0),natOf(1)])])}catch(e){}return x}}
+{const _s=start;start=function(){const x=_s.apply(this,arguments);try{for(const k of ['B:cy','rifle','mbt'])WM_UICON(k);if(window.WM_MEN)WM_MEN.pre([...new Set([natOf(0),natOf(1)])])}catch(e){}return x}}
 
 // ===================== Doctrine comes from the Technology Center (tec.js) =====================
 const WM_TEC=(function(){
